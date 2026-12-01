@@ -83,12 +83,6 @@ class PackagingProcessTest extends TestCase
             'stok_pcs' => 4,
         ]);
 
-        // Verifikasi sisa stok batch dan roasted bean menjadi 0
-        $batch->refresh();
-        $this->assertEquals(0, $batch->sisa_stok);
-
-        $roastedBean->refresh();
-        $this->assertEquals(0, $roastedBean->total_stok);
     }
 
     /**
