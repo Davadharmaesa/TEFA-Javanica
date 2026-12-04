@@ -240,6 +240,23 @@ class HppCalculationTest extends TestCase
         $this->assertEquals(1375, $response->json('biaya_listrik'));
     }
 
+    public function test_tanpa_pre_heating_nol_menit_tidak_dikenakan_biaya_tetap_1000(): void
+    {
+        $setup = $this->createStandardHppSetup();
+        $setup['batch']->update(['durasi_pre_heating' => 0]);
+
+        // Durasi: 0m pre-heat + 12m first crack + 3m dev = 15m
+        // (15 / 60) * 0.75 * 1500 = 281.25; tanpa biaya tetap Rp 1.000
+        $response = $this->actingAs($setup['pic'])->postJson('/internal-api/hpp-calculator/preview', [
+            'batch' => json_encode(['id' => $setup['batch']->id]),
+            'hasil_kemasan_pcs' => 77,
+            'pouch_id' => $setup['pouch']->id,
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals(281.25, $response->json('biaya_listrik'));
+    }
+
     /**
      * TC-HPP-007: Menampilkan riwayat kalkulasi HPP yang tersimpan pada tabel Riwayat HPP
      * TUJUAN: Menguji data HPP yang sudah disimpan muncul di riwayat tabel.

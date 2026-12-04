@@ -125,7 +125,7 @@
                                 </div>
                             </div>
                         </div>
-                        <p class="text-[10px] text-muted-foreground mt-1">Tarif Mesin: Rp{{ number_format($biayaListrik->harga, 0, ',', '.') }} / Menit</p>
+                        <p class="text-[10px] text-muted-foreground mt-1">Tarif Listrik: Rp{{ number_format($biayaListrik->harga, 0, ',', '.') }} / kWh (Jam)</p>
                     </div>
 
                     <div>
@@ -217,7 +217,7 @@
                             <div class="flex justify-between items-center border-b border-border/50 pb-2">
                                 <div>
                                     <p class="text-sm font-bold text-foreground">Biaya Operasional Mesin</p>
-                                    <p class="text-[10px] text-muted-foreground" x-text="'Alokasi ' + (preview.share_percentage || 0) + '% dari (Durasi × Tarif per Menit) + Pre-heating Rp1.000'"></p>
+                                    <p class="text-[10px] text-muted-foreground" x-text="'Alokasi ' + (preview.share_percentage || 0) + '% dari (Durasi × 0.75 kW × Tarif/Jam) ' + (form.selectedBatch && parseFloat(JSON.parse(form.selectedBatch).durasi_pre_heating) > 0 ? '+ Pre-heating Rp1.000' : '(Tanpa Pre-heating)')"></p>
                                 </div>
                                 <p class="font-mono font-bold text-primary" x-text="formatRupiah(preview.biaya_listrik)"></p>
                             </div>

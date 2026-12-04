@@ -134,7 +134,8 @@ class HppController extends Controller
         $durasiTotalKerja = $batch->durasi_pre_heating
             + $batch->waktu_first_crack
             + ($batch->waktu_development / 60);
-        $biayaTetapPreHeating = 1000;
+        // Biaya tetap pre-heating Rp1.000 hanya dikenakan jika batch ini melakukan pre-heating (> 0 menit)
+        $biayaTetapPreHeating = ((float) $batch->durasi_pre_heating > 0) ? 1000 : 0;
         $biayaListrikBatch = ($durasiTotalKerja / 60) * 0.75 * $biayaListrikTarif;
 
         $kapasitasPouchGram = $pouch?->kapasitas_gram ?? 0;

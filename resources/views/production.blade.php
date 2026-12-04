@@ -125,8 +125,8 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-muted/30 border border-border/60 rounded-xl p-3 shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]">
                         <!-- Input A: Masa Pre-heating -->
                         <div class="space-y-1.5">
-                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate">Pre-Heat (Mnt)</label>
-                            <input type="number" min="0" max="120" step="1" x-model="form.durasi_pre_heating" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="-" required />
+                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate" title="Isi 0 jika mesin sudah panas dari batch sebelumnya">Pre-Heat (Mnt)</label>
+                            <input type="number" min="0" max="120" step="1" x-model="form.durasi_pre_heating" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="0" title="Isi 0 jika langsung roasting tanpa pre-heating (batch ke-2 dst.)" required />
                         </div>
                         <!-- Input B: Menit First Crack -->
                         <div class="space-y-1.5">
