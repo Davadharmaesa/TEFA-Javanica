@@ -48,7 +48,23 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Mobile Tab Switcher (Khusus Layar HP/Tablet < lg) -->
+    <div class="lg:hidden flex bg-muted/60 p-1 rounded-xl mb-4 border border-border/60">
+        <button type="button" @click="mobileTab = 'calc'" 
+                :class="mobileTab === 'calc' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'" 
+                class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/></svg>
+            Kalkulator HPP
+        </button>
+        <button type="button" @click="mobileTab = 'history'" 
+                :class="mobileTab === 'history' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'" 
+                class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Riwayat HPP (<span x-text="filteredHppBatches.length"></span>)
+        </button>
+    </div>
+
+    <div x-show="mobileTab === 'calc' || window.innerWidth >= 1024" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Form Hitung (Kiri) -->
         <div class="lg:col-span-5 space-y-6">
             <div class="bg-card border border-border shadow-sm rounded-2xl overflow-hidden flex flex-col">
@@ -77,20 +93,36 @@
                         </p>
                     </div>
 
-                    <div x-show="form.selectedBatch" class="p-4 bg-muted/40 border border-border/60 rounded-xl space-y-2">
-                        <p class="text-xs font-bold text-primary uppercase tracking-wider">Durasi Kerja Mesin</p>
-                        <div class="grid grid-cols-3 gap-2 text-center">
+                    <div x-show="form.selectedBatch" class="p-4 bg-muted/40 border border-border/60 rounded-xl space-y-3">
+                        <div class="flex items-center justify-between border-b border-border/40 pb-2">
+                            <span class="text-xs font-bold text-primary uppercase tracking-wider">Info Produksi Batch</span>
+                            <span class="px-2 py-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-black rounded-full" x-text="'Susut: ' + (JSON.parse(form.selectedBatch).persentase_susut || 0) + '%'"></span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
                             <div class="bg-background p-2 rounded-lg border border-border/50">
-                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Pre-heat</p>
-                                <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).durasi_pre_heating + 'm'"></p>
+                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Roaster / Operator</p>
+                                <p class="text-xs font-bold text-primary truncate" x-text="JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0 ? JSON.parse(form.selectedBatch).pekerja_list.join(', ') : 'Operator Roastery'"></p>
                             </div>
                             <div class="bg-background p-2 rounded-lg border border-border/50">
-                                <p class="text-[9px] font-bold text-muted-foreground uppercase">First Crack</p>
-                                <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_first_crack + 'm'"></p>
+                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Hasil Bersih</p>
+                                <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).berat_matang_bersih + ' kg'"></p>
                             </div>
-                            <div class="bg-background p-2 rounded-lg border border-border/50">
-                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Dev Tahan</p>
-                                <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_development + 's'"></p>
+                        </div>
+                        <div class="space-y-1">
+                            <p class="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Durasi Kerja Mesin</p>
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="bg-background p-2 rounded-lg border border-border/50">
+                                    <p class="text-[9px] font-bold text-muted-foreground uppercase">Pre-heat</p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).durasi_pre_heating + 'm'"></p>
+                                </div>
+                                <div class="bg-background p-2 rounded-lg border border-border/50">
+                                    <p class="text-[9px] font-bold text-muted-foreground uppercase">First Crack</p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_first_crack + 'm'"></p>
+                                </div>
+                                <div class="bg-background p-2 rounded-lg border border-border/50">
+                                    <p class="text-[9px] font-bold text-muted-foreground uppercase">Dev Tahan</p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_development + 's'"></p>
+                                </div>
                             </div>
                         </div>
                         <p class="text-[10px] text-muted-foreground mt-1">Tarif Mesin: Rp{{ number_format($biayaListrik->harga, 0, ',', '.') }} / Menit</p>
@@ -146,6 +178,8 @@
                         </div>
                         <input type="number"
                                min="1"
+                               max="100000000"
+                               onwheel="this.blur()"
                                x-model="form.harga_jual_final" 
                                class="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-primary font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all" 
                                placeholder="Contoh: 20000">
@@ -267,12 +301,12 @@
     </div>
 
     <!-- History Table -->
-    <div class="mt-8 bg-card border border-border shadow-sm rounded-2xl overflow-hidden">
+    <div x-show="mobileTab === 'history' || window.innerWidth >= 1024" class="mt-8 bg-card border border-border shadow-sm rounded-2xl overflow-hidden">
         <div class="px-6 py-4 border-b border-border/50 flex justify-between items-center bg-muted/20">
             <h2 class="font-heading font-bold text-lg text-primary">Riwayat Kalkulasi HPP</h2>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="hidden md:table w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
                         <th class="p-4">Kode Batch</th>
@@ -290,7 +324,7 @@
                             <td class="p-4 text-xs font-mono text-muted-foreground" x-text="new Date(batch.hpp.created_at).toLocaleDateString('id-ID')"></td>
                             <td class="p-4 text-sm font-bold text-primary" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs'"></td>
                             <td class="p-4 text-right font-mono font-bold text-muted-foreground" x-text="formatRupiah(batch.hpp.total_hpp)"></td>
-                            <td class="p-4 text-right font-mono font-bold text-secondary" x-text="formatRupiah(batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs)"></td>
+                            <td class="p-4 text-right font-mono font-bold text-secondary" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0)"></td>
                             <td class="p-4 text-center">
                                 <span class="px-2.5 py-1 bg-green-500/10 text-green-600 text-[10px] font-black rounded-full uppercase tracking-widest border border-green-500/20">Tersimpan</span>
                             </td>
@@ -301,6 +335,38 @@
                     </tr>
                 </tbody>
             </table>
+        </div>
+
+        <!-- Mobile Card List View -->
+        <div class="grid grid-cols-1 gap-3 p-4 md:hidden">
+            <template x-for="batch in paginatedHppBatches" :key="batch.id">
+                <div class="bg-background border border-border/50 rounded-xl p-4 space-y-2.5 shadow-sm">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span class="text-xs font-mono font-black text-foreground" x-text="batch.kode_batch"></span>
+                            <span class="text-[10px] text-muted-foreground block mt-0.5" x-text="new Date(batch.hpp.created_at).toLocaleDateString('id-ID')"></span>
+                        </div>
+                        <span class="px-2 py-0.5 bg-green-500/10 text-green-600 text-[9px] font-black rounded-full uppercase tracking-widest border border-green-500/20">Tersimpan</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center bg-muted/20 p-2 rounded-lg border border-border/40">
+                        <div>
+                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">Hasil</span>
+                            <span class="text-xs font-bold text-primary font-mono" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs'"></span>
+                        </div>
+                        <div>
+                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">Total HPP</span>
+                            <span class="text-xs font-bold text-foreground font-mono whitespace-nowrap" x-text="formatRupiah(batch.hpp.total_hpp)"></span>
+                        </div>
+                        <div>
+                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">HPP / Pcs</span>
+                            <span class="text-xs font-black text-secondary font-mono whitespace-nowrap" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0)"></span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <div x-show="filteredHppBatches.length === 0" class="p-6 text-center text-muted-foreground font-medium text-xs">
+                Belum ada riwayat perhitungan HPP yang tersimpan.
+            </div>
         </div>
 
         <!-- Pagination Controls -->
@@ -333,6 +399,7 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('hppCalculator', () => ({
+            mobileTab: 'calc',
             // Ubah jadi hppHistory agar jelas menampung data riwayat
             hppHistory: @json($hppHistory),
             batches: @json($batches ?? []), // Data batch untuk form input di atas

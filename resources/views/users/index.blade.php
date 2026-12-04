@@ -13,7 +13,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
                 Kelola Pengguna Aplikasi
             </h1>
-            <p class="text-sm text-muted-foreground mt-1">Daftarkan, edit, dan atur hak akses pengguna (PIC, Operator, Mahasiswa Magang).</p>
+            <p class="text-sm text-muted-foreground mt-1">Daftarkan, edit, dan atur hak akses pengguna (PIC dan Operator).</p>
         </div>
         <div class="flex items-center gap-3">
             <button @click="openWaModal()" class="border border-secondary/60 text-secondary hover:bg-secondary/10 px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center gap-2 hover:scale-105 active:scale-95">
@@ -54,7 +54,7 @@
     @endif
 
     <!-- Statistics Summary Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <!-- Stat Card 1: Total Users -->
         <div class="bg-card border border-border/40 rounded-2xl p-4 shadow-sm relative overflow-hidden group">
             <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
@@ -85,17 +85,6 @@
             </div>
             <p class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide leading-tight">Role Operator</p>
             <p class="text-2xl font-black font-mono text-primary leading-none mt-1">{{ $totalOperator }}</p>
-            <p class="text-[10px] text-muted-foreground mt-0.5">User</p>
-        </div>
-
-        <!-- Stat Card 4: Mahasiswa Magang -->
-        <div class="bg-card border border-border/40 rounded-2xl p-4 shadow-sm relative overflow-hidden group">
-            <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            <div class="w-9 h-9 rounded-xl bg-accent/10 flex items-center justify-center text-accent mb-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2.5 3 6 3s6-1 6-3v-5"/></svg>
-            </div>
-            <p class="text-[10px] font-bold text-muted-foreground uppercase tracking-wide leading-tight">Role Magang</p>
-            <p class="text-2xl font-black font-mono text-primary leading-none mt-1">{{ $totalMagang }}</p>
             <p class="text-[10px] text-muted-foreground mt-0.5">User</p>
         </div>
     </div>
@@ -141,13 +130,9 @@
                                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-red-500/10 text-red-600 border border-red-500/20 shadow-sm">
                                         <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> PIC
                                     </span>
-                                @elseif($user->role === 'Operator')
+                                @else
                                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-secondary/10 text-secondary border border-secondary/20 shadow-sm">
                                         <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> OPERATOR
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-accent/10 text-accent border border-accent/20 shadow-sm">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-accent"></span> MAGANG
                                     </span>
                                 @endif
                             </td>
@@ -166,7 +151,7 @@
                                     </button>
 
                                     <!-- Delete button -->
-                                    @if(auth()->id() !== $user->id)
+                                    @if(auth()->id() !== $user->id && $user->role !== 'PIC')
                                         <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda benar-benar yakin ingin menghapus user ini? Akun tersebut tidak akan dapat digunakan lagi.');">
                                             @csrf
                                             @method('DELETE')
@@ -175,7 +160,7 @@
                                             </button>
                                         </form>
                                     @else
-                                        <button class="p-1.5 text-muted-foreground/30 cursor-not-allowed" title="Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif" disabled>
+                                        <button class="p-1.5 text-muted-foreground/30 cursor-not-allowed" title="{{ auth()->id() === $user->id ? 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif' : 'Sesama akun PIC tidak dapat saling menghapus' }}" disabled>
                                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-50"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                                         </button>
                                     @endif
@@ -201,13 +186,9 @@
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-red-500/10 text-red-600 border border-red-500/20">
                                         PIC
                                     </span>
-                                @elseif($user->role === 'Operator')
+                                @else
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-secondary/10 text-secondary border border-secondary/20">
                                         OPERATOR
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-accent/10 text-accent border border-accent/20">
-                                        MAGANG
                                     </span>
                                 @endif
                             </div>
@@ -234,7 +215,7 @@
                             </button>
 
                             <!-- Delete button -->
-                            @if(auth()->id() !== $user->id)
+                            @if(auth()->id() !== $user->id && $user->role !== 'PIC')
                                 <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="inline" onsubmit="return confirm('Apakah Anda benar-benar yakin ingin menghapus user ini? Akun tersebut tidak akan dapat digunakan lagi.');">
                                     @csrf
                                     @method('DELETE')
@@ -243,7 +224,7 @@
                                     </button>
                                 </form>
                             @else
-                                <button class="p-1.5 text-muted-foreground/30 cursor-not-allowed" title="Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif" disabled>
+                                <button class="p-1.5 text-muted-foreground/30 cursor-not-allowed" title="{{ auth()->id() === $user->id ? 'Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif' : 'Sesama akun PIC tidak dapat saling menghapus' }}" disabled>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-50"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                                 </button>
                             @endif
@@ -391,16 +372,23 @@
                 <div>
                     <label class="block text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Pilih Role / Hak Akses</label>
                     <select 
-                        name="role" 
+                        :name="isRoleLocked() ? '' : 'role'" 
                         x-model="formData.role" 
+                        :disabled="isRoleLocked()"
+                        :class="isRoleLocked() ? 'bg-muted/50 text-muted-foreground cursor-not-allowed opacity-80' : 'bg-background text-foreground cursor-pointer'"
                         required 
-                        class="w-full bg-background border border-border/60 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all cursor-pointer"
+                        class="w-full border border-border/60 rounded-xl px-4 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all"
                     >
                         <option value="" disabled selected>Pilih hak akses...</option>
                         <option value="PIC">PIC (Administrator Utama)</option>
                         <option value="Operator">Operator (Staf Pengolahan)</option>
-                        <option value="Mahasiswa Magang">Mahasiswa Magang (Staf Lapangan)</option>
                     </select>
+                    <template x-if="isRoleLocked()">
+                        <div>
+                            <input type="hidden" name="role" :value="formData.role">
+                            <p class="text-[10px] text-amber-600 font-semibold mt-1.5 italic" x-text="editId === currentUserId ? '*Role akun Anda sendiri yang sedang aktif dikunci untuk mencegah hilangnya akses admin.' : '*Role sesama akun PIC dikunci dan tidak dapat diturunkan.'"></p>
+                        </div>
+                    </template>
                 </div>
 
                 <!-- Input Password -->
@@ -441,6 +429,8 @@
             isModalOpen: false,
             isEditMode: false,
             editId: null,
+            currentUserId: {{ auth()->id() }},
+            originalRole: '',
             formData: { name: '', email: '', role: '' },
             isWaModalOpen: false,
             waLoading: false,
@@ -519,6 +509,7 @@
             openAddModal() {
                 this.isEditMode = false;
                 this.editId = null;
+                this.originalRole = '';
                 this.formData = { name: '', email: '', role: '' };
                 this.isModalOpen = true;
             },
@@ -526,12 +517,18 @@
             openEditModal(userObj) {
                 this.isEditMode = true;
                 this.editId = userObj.id;
+                this.originalRole = userObj.role;
                 this.formData = {
                     name: userObj.name,
                     email: userObj.email,
                     role: userObj.role
                 };
                 this.isModalOpen = true;
+            },
+
+            isRoleLocked() {
+                if (!this.isEditMode) return false;
+                return this.editId === this.currentUserId || this.originalRole === 'PIC';
             },
 
             getFormAction() {

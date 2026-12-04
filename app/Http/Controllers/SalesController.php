@@ -85,51 +85,6 @@ class SalesController extends Controller
             'page_internal' => request('page_internal')
         ]);
 
-        // Fallback dummy data if no actual orders exist yet
-        if ($internalQuery->total() === 0 && $externalQuery->total() === 0) {
-            $internalOrders = new \Illuminate\Pagination\LengthAwarePaginator([
-                [
-                    'id' => 'PO-INT-001',
-                    'raw_id' => 1,
-                    'customer_name' => 'Bapak Budi (Dosen TI)',
-                    'item' => 'Arabica Ijen Roasting Medium (200g)',
-                    'qty' => 1000,
-                    'qty_pcs' => 5,
-                    'total_price' => 250000,
-                    'status' => 'Menunggu Konfirmasi',
-                    'payment_status' => 'Belum Bayar',
-                    'pickup_status' => 'Belum Diambil',
-                    'target_date' => '2026-05-02',
-                    'tipe_pesanan' => 'internal',
-                    'created_at' => '2026-04-29 09:00:00'
-                ]
-            ], 1, 10, 1, [
-                'path' => request()->url(),
-                'query' => request()->query()
-            ]);
-
-            $externalOrders = new \Illuminate\Pagination\LengthAwarePaginator([
-                [
-                    'id' => 'PO-EXT-001',
-                    'raw_id' => 2,
-                    'customer_name' => 'Cafe Senja, Banyuwangi',
-                    'item' => 'Espresso Blend (1kg)',
-                    'qty' => 10000,
-                    'qty_pcs' => 10,
-                    'total_price' => 1500000,
-                    'status' => 'Siap Diambil',
-                    'payment_status' => 'DP (Rp 500.000)',
-                    'pickup_status' => 'Belum Diambil',
-                    'target_date' => '2026-04-29',
-                    'tipe_pesanan' => 'eksternal',
-                    'created_at' => '2026-04-25 10:15:00'
-                ]
-            ], 1, 10, 1, [
-                'path' => request()->url(),
-                'query' => request()->query()
-            ]);
-        }
-
         // Data untuk Tab Kasir Timbangan Dinamis
         $roastedBeans = RoastedBean::withSum('stocks as stok_tersedia', 'stok_gram')->get();
         $kasirHistory = PesananKeluar::with(['roastedBean', 'user'])

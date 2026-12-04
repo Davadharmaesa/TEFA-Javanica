@@ -93,4 +93,53 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($operator)->get('/users');
         $response->assertStatus(403);
     }
+
+    public function test_pic_cannot_change_own_role(): void
+    {
+        $pic = User::factory()->create(['name' => 'Bu Astri', 'email' => 'buastri@tefa.com', 'role' => 'PIC']);
+
+        $response = $this->actingAs($pic)->put("/users/{$pic->id}", [
+            'name' => 'Bu Astri',
+            'email' => 'buastri@tefa.com',
+            'role' => 'Operator',
+        ]);
+
+        $response->assertRedirect('/users');
+        $response->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $pic->id, 'role' => 'PIC']);
+    }
+
+    public function test_role_magang_is_rejected_by_validation(): void
+    {
+        $pic = User::factory()->create(['role' => 'PIC']);
+
+        $response = $this->actingAs($pic)->post('/users', [
+            'name' => 'Test User',
+            'email' => 'test@tefa.com',
+            'role' => 'Mahasiswa Magang',
+            'password' => 'Secret123!',
+        ]);
+
+        $response->assertSessionHasErrors('role');
+    }
+
+    public function test_pic_cannot_delete_or_demote_another_pic(): void
+    {
+        $pic1 = User::factory()->create(['role' => 'PIC']);
+        $pic2 = User::factory()->create(['name' => 'PIC Dua', 'email' => 'pic2@tefa.com', 'role' => 'PIC']);
+
+        $deleteResp = $this->actingAs($pic1)->delete("/users/{$pic2->id}");
+        $deleteResp->assertRedirect('/users');
+        $deleteResp->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $pic2->id, 'role' => 'PIC']);
+
+        $demoteResp = $this->actingAs($pic1)->put("/users/{$pic2->id}", [
+            'name' => 'PIC Dua',
+            'email' => 'pic2@tefa.com',
+            'role' => 'Operator',
+        ]);
+        $demoteResp->assertRedirect('/users');
+        $demoteResp->assertSessionHas('error');
+        $this->assertDatabaseHas('users', ['id' => $pic2->id, 'role' => 'PIC']);
+    }
 }

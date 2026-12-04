@@ -112,4 +112,87 @@ class AuthTest extends TestCase
 
         $this->assertAuthenticatedAs($user);
     }
+
+    public function test_unconfirmed_2fa_user_is_not_authenticated_and_gets_qr_again_on_retry(): void
+    {
+        $this->get('/');
+        $token = csrf_token();
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $user = User::factory()->create([
+            'email' => 'guest@tefa.com',
+            'password' => bcrypt('password'),
+            'role' => 'Guest',
+            'two_factor_secret' => null,
+            'two_factor_confirmed_at' => null,
+        ]);
+
+        // Login pertama -> dapat QR setup, BELUM terautentikasi
+        $first = $this->withHeaders(['X-CSRF-TOKEN' => $token])->postJson('/login', [
+            'email' => 'guest@tefa.com',
+            'password' => 'password',
+        ]);
+
+        $first->assertStatus(200)
+            ->assertJson(['requires_2fa_setup' => true]);
+        $this->assertGuest();
+
+        $secret = $first->json('secret_key');
+        $this->assertNotEmpty($secret);
+
+        // User kembali/back tanpa scan dan login ulang -> masih dapat QR setup (tidak terkunci minta OTP)
+        $second = $this->withHeaders(['X-CSRF-TOKEN' => $token])->postJson('/login', [
+            'email' => 'guest@tefa.com',
+            'password' => 'password',
+        ]);
+
+        $second->assertStatus(200)
+            ->assertJson([
+                'requires_2fa_setup' => true,
+                'secret_key' => $secret,
+            ]);
+        $this->assertGuest();
+
+        // Verifikasi OTP dengan secret pending -> berhasil login dan two_factor_confirmed_at terisi
+        $otp = Google2FA::getCurrentOtp($secret);
+        $verify = $this->withHeaders(['X-CSRF-TOKEN' => $token])->postJson('/verify-2fa', [
+            'user_id' => $user->id,
+            'otp' => $otp,
+        ]);
+
+        $verify->assertStatus(200);
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh()->two_factor_confirmed_at);
+
+        // Logout lalu login lagi -> sekarang minta OTP (bukan QR setup)
+        $this->withHeaders(['X-CSRF-TOKEN' => csrf_token()])->post('/logout');
+        $this->assertGuest();
+
+        $third = $this->withHeaders(['X-CSRF-TOKEN' => csrf_token()])->postJson('/login', [
+            'email' => 'guest@tefa.com',
+            'password' => 'password',
+        ]);
+
+        $third->assertStatus(200)
+            ->assertJson(['requires_2fa' => true])
+            ->assertJsonMissing(['requires_2fa_setup' => true]);
+    }
+
+    public function test_authenticated_pages_send_no_cache_headers_and_block_after_logout(): void
+    {
+        $user = User::factory()->create(['role' => 'Operator']);
+
+        $dashResponse = $this->actingAs($user)->get('/dashboard');
+        $dashResponse->assertStatus(200);
+        $cacheControl = $dashResponse->headers->get('Cache-Control');
+        $this->assertStringContainsString('no-store', $cacheControl);
+        $this->assertStringContainsString('no-cache', $cacheControl);
+        $this->assertStringContainsString('must-revalidate', $cacheControl);
+        $this->assertEquals('no-cache', $dashResponse->headers->get('Pragma'));
+
+        $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $this->get('/dashboard')->assertRedirect(route('login'));
+    }
 }

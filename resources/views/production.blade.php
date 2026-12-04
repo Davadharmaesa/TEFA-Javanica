@@ -69,11 +69,27 @@
         </div>
     </div>
 
+    <!-- Mobile View Tab Switcher (Khusus Mobile < lg) -->
+    <div class="lg:hidden flex bg-muted/60 p-1 rounded-xl mb-4 border border-border/60">
+        <button type="button" @click="mobileTab = 'form'" 
+                :class="mobileTab === 'form' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'" 
+                class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m18 11.03-8.8 8.8a2 2 0 0 1-2.83 0l-2.83-2.83a2 2 0 0 1 0-2.83l8.8-8.8"/><path d="M18 11.03 21 8l-3-3-3 3 1.03 2.97"/></svg>
+            Input Batch Baru
+        </button>
+        <button type="button" @click="mobileTab = 'history'" 
+                :class="mobileTab === 'history' ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'" 
+                class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Riwayat (<span x-text="history.length"></span>)
+        </button>
+    </div>
+
     <!-- Main Workspace -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
         <!-- LEFT: Control Panel Form (Spans 7 cols) -->
-        <div class="lg:col-span-7 bg-card border border-border shadow-lg shadow-black/5 rounded-2xl overflow-hidden flex flex-col">
+        <div x-show="mobileTab === 'form' || window.innerWidth >= 1024" class="lg:col-span-7 bg-card border border-border shadow-lg shadow-black/5 rounded-2xl overflow-hidden flex flex-col">
             <div class="bg-primary px-6 py-4 flex items-center justify-between">
                 <h2 class="font-heading font-black text-lg text-primary-foreground tracking-wide flex items-center gap-2">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 11.03-8.8 8.8a2 2 0 0 1-2.83 0l-2.83-2.83a2 2 0 0 1 0-2.83l8.8-8.8"/><path d="M18 11.03 21 8l-3-3-3 3 1.03 2.97"/></svg>
@@ -106,26 +122,26 @@
                 <!-- Parameter Waktu (Di bawah Bahan Mentah & Kode Batch) -->
                 <div class="space-y-2">
                     <label class="text-xs font-bold text-primary uppercase tracking-widest drop-shadow-sm">Parameter Roasting</label>
-                    <div class="grid grid-cols-4 gap-4 bg-muted/30 border border-border/60 rounded-xl p-3 shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-muted/30 border border-border/60 rounded-xl p-3 shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]">
                         <!-- Input A: Masa Pre-heating -->
                         <div class="space-y-1.5">
-                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center">Pre-Heat (Mnt)</label>
-                            <input type="number" min="0" step="1" x-model="form.durasi_pre_heating" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="-" required />
+                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate">Pre-Heat (Mnt)</label>
+                            <input type="number" min="0" max="120" step="1" x-model="form.durasi_pre_heating" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="-" required />
                         </div>
                         <!-- Input B: Menit First Crack -->
                         <div class="space-y-1.5">
-                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center">FC (Mnt)</label>
-                            <input type="number" step="0.01" min="0.1" x-model="form.waktu_first_crack" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="9" required />
+                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate">FC (Mnt)</label>
+                            <input type="number" step="0.01" min="0.1" max="45" x-model="form.waktu_first_crack" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="9" required />
                         </div>
                         <!-- Input C: Detik Dev (Tahan) -->
                         <div class="space-y-1.5">
-                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center">Dev (Dtk)</label>
-                            <input type="number" min="0" x-model="form.waktu_development" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="45" required />
+                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate">Dev (Dtk)</label>
+                            <input type="number" min="0" max="360" x-model="form.waktu_development" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="45" required />
                         </div>
                         <!-- Input D: Suhu Roasting -->
                         <div class="space-y-1.5">
-                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center">Suhu (°C)</label>
-                            <input type="number" min="0" x-model="form.suhu" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="200" required />
+                            <label class="block text-[10px] font-black text-muted-foreground uppercase tracking-wider text-center truncate">Suhu (°C)</label>
+                            <input type="number" min="50" max="300" x-model="form.suhu" @wheel="$event.target.blur()" class="w-full bg-white border border-border/60 rounded-lg px-3 py-2 text-sm font-black font-mono text-center text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="200" required />
                         </div>
                     </div>
 
@@ -193,7 +209,7 @@
                             Target Produk
                             <span class="text-[9px] bg-secondary/10 text-secondary px-1.5 py-0.5 rounded font-black normal-case">Wajib Pilih</span>
                         </label>
-                        <select x-model="form.roasted_bean_id" class="w-full h-20 bg-white border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]" required>
+                        <select x-model="form.roasted_bean_id" class="w-full bg-white border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-secondary/50 focus:border-secondary transition-all cursor-pointer shadow-[inset_0_2px_4px_rgba(0,0,0,0.03)]" required>
                             <option value=""> DAFTAR PRODUK JAVANICA </option>
                             <template x-for="item in roastedBeans" :key="item.id">
                                 <option :value="item.id" x-text="item.nama_kopi"></option>
@@ -211,7 +227,7 @@
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div class="space-y-2">
                                 <label class="text-[9px] font-black text-primary uppercase tracking-widest bg-muted px-2 py-1 rounded inline-block">1. Dari Gudang (Kg)</label>
-                                <input type="number" min="0.01" step="0.01" x-model="form.berat_mentah_gudang" @wheel="$event.target.blur()" class="w-full bg-white rounded-lg border-2 border-border/80 px-3 py-2 text-xl md:text-2xl text-primary font-black font-mono focus:outline-none focus:border-primary transition-all placeholder:text-muted/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="0.00" required />
+                                <input type="number" min="0.01" max="500" step="0.01" x-model="form.berat_mentah_gudang" @wheel="$event.target.blur()" class="w-full bg-white rounded-lg border-2 border-border/80 px-3 py-2 text-xl md:text-2xl text-primary font-black font-mono focus:outline-none focus:border-primary transition-all placeholder:text-muted/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="0.00" required />
                             </div>
                             <div class="space-y-2">
                                 <label class="text-[9px] font-black text-primary uppercase tracking-widest bg-primary/10 px-2 py-1 rounded inline-block">2. Masuk Mesin (Kg)</label>
@@ -320,7 +336,7 @@
         </div>
 
         <!-- RIGHT: History Log (Spans 5 cols) -->
-        <div class="lg:col-span-5 bg-card border border-border shadow-lg shadow-black/5 rounded-2xl p-0 flex flex-col overflow-hidden">
+        <div x-show="mobileTab === 'history' || window.innerWidth >= 1024" class="lg:col-span-5 bg-card border border-border shadow-lg shadow-black/5 rounded-2xl p-0 flex flex-col overflow-hidden">
             <div class="bg-card border-b border-border p-5 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] flex justify-between items-center z-10 relative overflow-hidden">
                 <div class="absolute right-0 top-0 w-32 h-32 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/3"></div>
                 <div>
@@ -565,6 +581,7 @@
 <script>
     function productionLab() {
         return {
+            mobileTab: 'form',
             greenBeans: [],
             roastedBeans: [],
             history: [],
@@ -586,7 +603,12 @@
                         this.form.profil_sangrai = '';
                         return;
                     }
-                    const val = parseInt(value);
+                    let val = parseInt(value);
+                    if (val > 360) {
+                        val = 360;
+                        this.form.waktu_development = 360;
+                        this.showToast("Batas waktu development maksimal 360 detik!", "warning");
+                    }
                     if (val < 90) this.form.profil_sangrai = 'Light Roast';
                     else if (val >= 90 && val <= 120) this.form.profil_sangrai = 'Medium Roast';
                     else if (val > 120) this.form.profil_sangrai = 'Dark Roast';
@@ -594,6 +616,27 @@
                     // Warning Batas Maksimum Development (Pendekatan 1)
                     if (val > 240) {
                         this.showToast("Peringatan: Waktu development melebihi batas profil aman", "warning");
+                    }
+                });
+
+                this.$watch('form.suhu', value => {
+                    if (value && parseInt(value) > 300) {
+                        this.form.suhu = 300;
+                        this.showToast("Batas suhu maksimal roasting adalah 300°C!", "warning");
+                    }
+                });
+
+                this.$watch('form.waktu_first_crack', value => {
+                    if (value && parseFloat(value) > 45) {
+                        this.form.waktu_first_crack = 45;
+                        this.showToast("Batas waktu First Crack maksimal 45 menit!", "warning");
+                    }
+                });
+
+                this.$watch('form.durasi_pre_heating', value => {
+                    if (value && parseFloat(value) > 120) {
+                        this.form.durasi_pre_heating = 120;
+                        this.showToast("Batas durasi pre-heating maksimal 120 menit!", "warning");
                     }
                 });
 
@@ -749,15 +792,7 @@
                         berat_matang_bersih: this.form.berat_matang_bersih
                     };
                     
-                    const res = await fetch('{{ url('/internal-api/roasting/batches') }}', {
-                        method: 'POST',
-                        headers: { 
-                            'Content-Type': 'application/json', 
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-                        },
-                        body: JSON.stringify(payload)
-                    });
+                     
                     
                     const data = await res.json();
                     
@@ -769,6 +804,9 @@
                     this.showToast(`Log ${this.form.kode_batch} berhasil direkam ke Database.`, 'success');
                     this.form = { green_bean_id: '', roasted_bean_id: '', kode_batch: '', durasi_pre_heating: '', profil_sangrai: '', waktu_first_crack: '', waktu_development: '', suhu: '', berat_mentah_gudang: '', berat_mentah_sortasi: '', berat_matang_kotor: '', berat_matang_bersih: '' };
                     this.generateBatchCode();
+                    if (window.innerWidth < 1024) {
+                        this.mobileTab = 'history';
+                    }
                 } catch (e) {
                     this.showToast(e.message || "Gagal melakukan post", 'error');
                 } finally { 

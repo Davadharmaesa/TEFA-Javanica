@@ -20,9 +20,8 @@ class UserController extends Controller
         $totalUsers = $users->count();
         $totalPic = $users->where('role', 'PIC')->count();
         $totalOperator = $users->where('role', 'Operator')->count();
-        $totalMagang = $users->where('role', 'Mahasiswa Magang')->count();
 
-        return view('users.index', compact('users', 'totalUsers', 'totalPic', 'totalOperator', 'totalMagang'));
+        return view('users.index', compact('users', 'totalUsers', 'totalPic', 'totalOperator'));
     }
 
     /**
@@ -33,7 +32,7 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email',
-            'role' => 'required|string|in:PIC,Operator,Mahasiswa Magang',
+            'role' => 'required|string|in:PIC,Operator',
             'password' => 'required|string|min:6',
         ]);
 
@@ -54,9 +53,19 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'role' => 'required|string|in:PIC,Operator,Mahasiswa Magang',
+            'role' => 'required|string|in:PIC,Operator',
             'password' => 'nullable|string|min:6',
         ]);
+
+        // Mencegah user mengubah role dirinya sendiri yang sedang aktif (mencegah terkuncinya akses PIC)
+        if (auth()->id() === $user->id && $validated['role'] !== $user->role) {
+            return redirect()->route('users.index')->with('error', 'Anda tidak diperbolehkan mengubah role akun Anda sendiri yang sedang aktif!');
+        }
+
+        // Mencegah sesama PIC saling menurunkan role PIC lainnya
+        if (auth()->id() !== $user->id && $user->role === 'PIC' && $validated['role'] !== 'PIC') {
+            return redirect()->route('users.index')->with('error', 'Role akun sesama PIC tidak dapat diturunkan!');
+        }
 
         if (!empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);
@@ -79,6 +88,11 @@ class UserController extends Controller
         // Mencegah user menghapus dirinya sendiri
         if (auth()->id() === $user->id) {
             return redirect()->route('users.index')->with('error', 'Anda tidak diperbolehkan menghapus akun Anda sendiri yang sedang aktif!');
+        }
+
+        // Mencegah sesama PIC saling menghapus akun atasan
+        if ($user->role === 'PIC') {
+            return redirect()->route('users.index')->with('error', 'Akun dengan role PIC tidak dapat dihapus oleh sesama PIC!');
         }
 
         $userName = $user->name;

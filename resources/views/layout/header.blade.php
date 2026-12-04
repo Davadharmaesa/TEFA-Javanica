@@ -41,6 +41,12 @@
             this.searchQuery = '';
             this.performSearch();
             this.$refs.searchInput?.focus();
+        },
+        resolveUrl(path) {
+            if (!path) return '#';
+            if (path.startsWith('http://') || path.startsWith('https://')) return path;
+            const base = (window.APP_URL || '{{ url('/') }}').replace(/\/+$/, '');
+            return path.startsWith('/') ? base + path : base + '/' + path;
         }
     }"
     @keydown.window.prevent.ctrl.k="$refs.searchInput?.focus(); showDropdown = true; performSearch()"
@@ -172,7 +178,7 @@
                     <!-- Result Items -->
                     <template x-for="(item, idx) in searchResults" :key="idx">
                         <a 
-                            :href="item.url" 
+                            :href="resolveUrl(item.url)" 
                             @click="showDropdown = false"
                             class="flex items-start gap-3 px-4 py-3 hover:bg-muted/40 transition-colors group cursor-pointer block"
                         >
@@ -316,7 +322,7 @@
 
                 <template x-for="(item, idx) in searchResults" :key="idx">
                     <a 
-                        :href="item.url" 
+                        :href="resolveUrl(item.url)" 
                         @click="mobileSearchOpen = false"
                         class="flex items-start gap-3 px-4 py-3 hover:bg-muted/40 transition-colors group cursor-pointer block"
                     >

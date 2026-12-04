@@ -34,7 +34,7 @@ class LogPekerjaApiController extends Controller
     public function getPekerja()
     {
         // Get users that are not Admin
-        $users = User::whereIn('role', ['Operator', 'Mahasiswa Magang', 'Staff'])->get();
+        $users = User::whereIn('role', ['Operator', 'Staff'])->get();
         
         $formatted = $users->map(function($user) {
             return [

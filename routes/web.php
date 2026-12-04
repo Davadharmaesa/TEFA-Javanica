@@ -8,9 +8,14 @@ use App\Http\Controllers\Api\AuthController;
 // ==========================================
 // AREA PUBLIK
 // ==========================================
-Route::get('/', function () {
-    return view('login');
-})->name('login');
+Route::middleware(['prevent-back-history'])->group(function () {
+    Route::get('/', function () {
+        if (\Illuminate\Support\Facades\Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+        return view('login');
+    })->name('login');
+});
 
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/verify-2fa', [AuthController::class, 'verify2fa'])->name('verify.2fa');
@@ -19,7 +24,7 @@ Route::post('/verify-2fa', [AuthController::class, 'verify2fa'])->name('verify.2
 // ==========================================
 // AREA TERTUTUP (LOGIN)
 // ==========================================
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'prevent-back-history'])->group(function () {
 
     // ------------------------------------------
     // GLOBAL

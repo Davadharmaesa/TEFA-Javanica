@@ -153,6 +153,7 @@ class AuthWhiteboxTest extends TestCase
             'password' => bcrypt('kopi123'),
             'role' => 'Guest',
             'two_factor_secret' => 'DUMMYSECRETKEY123',
+            'two_factor_confirmed_at' => now(),
         ]);
 
         $controller = new AuthController();

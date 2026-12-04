@@ -199,7 +199,7 @@
             @include('layout.header')
 
             <!-- MAIN CONTENT -->
-            <main class="flex-1 overflow-y-auto p-6 md:p-8 lg:p-10 custom-scrollbar">
+            <main class="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 lg:p-10 custom-scrollbar">
                 <div class="max-w-7xl mx-auto">
                     @yield('content')
                 </div>
@@ -208,6 +208,21 @@
 
     </div>
 
+    <script>
+        // Mencegah scroll mouse wheel mengubah nilai angka secara tidak sengaja pada seluruh input number
+        document.addEventListener('wheel', function(e) {
+            if (document.activeElement && document.activeElement.type === 'number') {
+                document.activeElement.blur();
+            }
+        }, { passive: true });
+
+        // Mencegah halaman terautentikasi tampil dari browser Back-Forward Cache (bfcache) setelah logout
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        });
+    </script>
     @stack('scripts')
 </body>
 </html>

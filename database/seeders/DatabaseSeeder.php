@@ -26,22 +26,6 @@ class DatabaseSeeder extends Seeder
         ]);
 
         User::create([
-            'name' => 'Habib',
-            'email' => 'habib@mahasiswa.com',
-            'password' => Hash::make('password'),
-            'role' => 'Mahasiswa Magang',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Nain',
-            'email' => 'nain@mahasiswa.com',
-            'password' => Hash::make('password'),
-            'role' => 'Mahasiswa Magang',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
             'name' => 'Bu Astri',
             'email' => 'buastri@tefa.com',
             'password' => Hash::make('kopi123'),
@@ -166,6 +150,43 @@ class DatabaseSeeder extends Seeder
                 'biaya_kemasan' => 82000, // 82 pcs * 1000
                 'hasil_kemasan_pcs' => 82,
                 'total_hpp' => 1300500,
+            ]);
+        }
+
+        // --- PESANAN KELUAR REAL DATA (Seeder) ---
+        if ($roastedBean && $packaging) {
+            \App\Models\PesananKeluar::create([
+                'user_id' => $operator->id,
+                'roasted_bean_id' => $roastedBean->id,
+                'packaging_id' => $packaging->id,
+                'nama_pesanan' => 'Kantin Politeknik',
+                'tipe_pesanan' => 'internal',
+                'jumlah_gram_pesanan' => 1000,
+                'jumlah_pcs' => 10,
+                'harga_jual_pesanan' => 250000,
+                'total_pembayaran' => 250000,
+                'status_pembayaran' => 'lunas',
+                'status_pengiriman' => 'Diproses',
+                'status_pengambilan' => 'Belum Diambil',
+                'tanggal_pesanan' => now()->toDateString(),
+            ]);
+
+            \App\Models\PesananKeluar::create([
+                'user_id' => $operator->id,
+                'roasted_bean_id' => $roastedBean->id,
+                'packaging_id' => $packaging->id,
+                'nama_pesanan' => 'Cafe Ijen Sunrise',
+                'tipe_pesanan' => 'eksternal',
+                'jumlah_gram_pesanan' => 2000,
+                'jumlah_pcs' => 20,
+                'harga_jual_pesanan' => 500000,
+                'total_pembayaran' => 500000,
+                'nominal_dp' => 200000,
+                'sisa_pembayaran' => 300000,
+                'status_pembayaran' => 'pending',
+                'status_pengiriman' => 'Menunggu Konfirmasi',
+                'status_pengambilan' => 'Belum Diambil',
+                'tanggal_pesanan' => now()->toDateString(),
             ]);
         }
     }

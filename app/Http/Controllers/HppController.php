@@ -33,6 +33,7 @@ class HppController extends Controller
                     'waktu_development' => $batch->waktu_development,
                     'berat_mentah_gudang' => $batch->berat_mentah_gudang, // kg
                     'berat_matang_bersih' => $batch->berat_matang_bersih, // kg
+                    'persentase_susut' => $batch->persentase_susut,
                     'harga_bahan_baku' => $batch->biaya_bahan_baku,
                     'log_pekerja_total_upah' => $batch->logPekerjas->sum('total_upah'),
                     'pekerja_list' => $batch->logPekerjas->pluck('nama_pekerja')->unique()->values()->toArray()

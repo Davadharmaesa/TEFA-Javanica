@@ -15,8 +15,12 @@ class DashboardController extends Controller
         // 1. Total Stok Biji Mentah (Ambil SUM dari tabel green_bean_stock)
         $total_stok_biji_mentah = \App\Models\GreenBeanStock::sum('stok_gram') / 1000;
 
-        // 2. Total Kopi Matang (Ambil SUM dari kolom berat_matang_bersih di tabel Roasting)
-        $total_kopi_matang = RoastingBatch::sum('berat_matang_bersih');
+        // 2. Total Sisa Kopi Matang Siap Jual (Ambil sisa_stok riil dalam Kg)
+        $total_kopi_matang = RoastingBatch::where('status_batch', 'completed')
+            ->get()
+            ->sum(function ($batch) {
+                return $batch->sisa_stok !== null ? ($batch->sisa_stok / 1000) : (float) $batch->berat_matang_bersih;
+            });
 
         // 3. Penjualan Retail Hari Ini (Hanya transaksi hari ini yang statusnya LUNAS)
         $penjualan_retail = PesananKeluar::whereDate('created_at', Carbon::today())

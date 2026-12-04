@@ -84,6 +84,7 @@
                         <input 
                         type="number" 
                         min="0.1" 
+                        max="10000"
                         step="0.1" 
                         x-model="form.jumlah" 
                         @wheel="$event.target.blur()" 

@@ -558,11 +558,11 @@
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div class="space-y-1.5">
                         <label class="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Kapasitas (Gram)</label>
-                        <input type="number" min="0" x-model="formPackaging.kapasitas_gram" placeholder="Isi 0 jika non-pouch (stiker, kresek, dll)" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                        <input type="number" min="0" max="10000" onwheel="this.blur()" x-model="formPackaging.kapasitas_gram" placeholder="Isi 0 jika non-pouch (stiker, kresek, dll)" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
                     </div>
                     <div class="space-y-1.5">
                         <label class="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Tambah Stok Awal</label>
-                        <input type="number" min="0" x-model="formPackaging.stok_pcs" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Ketik jumlah..." />
+                        <input type="number" min="0" max="1000000" onwheel="this.blur()" x-model="formPackaging.stok_pcs" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Ketik jumlah..." />
                     </div>
                 </div>
 
@@ -579,7 +579,7 @@
                         </div>
                         <div class="space-y-1.5">
                             <label class="text-[10px] font-bold text-muted-foreground uppercase">Jumlah Qty Beli</label>
-                            <input type="number" min="1" x-model="formPackaging.jumlah_qty_pembelian" class="w-full bg-background border border-border/60 rounded-xl px-4 py-2.5 text-sm font-mono font-medium text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Jml Barang..." />
+                            <input type="number" min="1" max="1000000" onwheel="this.blur()" x-model="formPackaging.jumlah_qty_pembelian" class="w-full bg-background border border-border/60 rounded-xl px-4 py-2.5 text-sm font-mono font-medium text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Jml Barang..." />
                         </div>
                     </div>
                     <div class="space-y-1.5 pt-3 border-t border-primary/10">

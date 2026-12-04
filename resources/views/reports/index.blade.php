@@ -214,15 +214,24 @@
             </p>
         </div>
 
+        <!-- Indikator Geser Layar HP -->
+        <div class="sm:hidden px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-between">
+            <span class="flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+                Geser tabel ke samping untuk melihat rincian saldo
+            </span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="animate-pulse shrink-0"><path d="m9 18 6-6-6-6"/></svg>
+        </div>
+
         <!-- Tabel 4 Kolom Laba Rugi -->
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm border-collapse min-w-[700px]">
+        <div class="overflow-x-auto custom-scrollbar touch-pan-x -mx-2 sm:mx-0">
+            <table class="w-full text-left text-xs sm:text-sm border-collapse min-w-[620px]">
                 <thead>
                     <tr class="bg-primary text-primary-foreground">
-                        <th class="py-3 px-6 font-bold text-left tracking-wide">Akun & Keterangan</th>
-                        <th class="py-3 px-4 font-bold text-right tracking-wide font-mono w-40">Rincian</th>
-                        <th class="py-3 px-4 font-bold text-right tracking-wide font-mono w-44">Subtotal</th>
-                        <th class="py-3 px-6 font-bold text-right tracking-wide font-mono w-48">Total</th>
+                        <th class="py-2.5 sm:py-3 px-4 sm:px-6 font-bold text-left tracking-wide min-w-[220px]">Akun & Keterangan</th>
+                        <th class="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-right tracking-wide font-mono w-32 sm:w-40">Rincian</th>
+                        <th class="py-2.5 sm:py-3 px-3 sm:px-4 font-bold text-right tracking-wide font-mono w-32 sm:w-44">Subtotal</th>
+                        <th class="py-2.5 sm:py-3 px-4 sm:px-6 font-bold text-right tracking-wide font-mono w-36 sm:w-48">Total</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/20">
@@ -364,6 +373,15 @@
                 <span x-text="showDetails ? 'Sembunyikan Rincian Akun' : 'Lihat Rincian Akun Transaksi'"></span>
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :class="showDetails ? 'rotate-180' : ''" class="transition-transform"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
+        </div>
+
+        <!-- Indikator Geser Layar HP -->
+        <div class="sm:hidden px-4 py-2 bg-amber-500/10 border-b border-amber-500/20 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center justify-between">
+            <span class="flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg>
+                Geser tabel ke samping untuk melihat rincian saldo
+            </span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="animate-pulse shrink-0"><path d="m9 18 6-6-6-6"/></svg>
         </div>
 
         <!-- Tabel Arus Kas Utama -->

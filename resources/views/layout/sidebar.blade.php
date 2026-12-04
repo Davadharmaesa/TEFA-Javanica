@@ -100,7 +100,7 @@
             ['name' => 'Gudang', 'path' => 'inventory', 'href' => url('/inventory'), 'icon' => 'package'],
         ];
 
-        // Penjualan bisa diakses oleh PIC dan Operator (Pak Deka)
+        // Penjualan bisa diakses oleh PIC dan Operator
         if (in_array($role, ['pic', 'operator'])) {
             $navItems[] = ['name' => 'Penjualan', 'path' => 'sales', 'href' => url('/sales'), 'icon' => 'shopping-cart'];
         }

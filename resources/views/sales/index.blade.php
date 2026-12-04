@@ -79,7 +79,7 @@
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Total</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Kirim</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Ambil</th>
                         <th class="p-4 text-center pr-6 whitespace-nowrap w-[10%]">Aksi</th>
                     </tr>
@@ -292,7 +292,7 @@
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Total</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Kirim</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Ambil</th>
                         <th class="p-4 text-center pr-6 whitespace-nowrap w-[10%]">Aksi</th>
                     </tr>
@@ -499,7 +499,7 @@
                 @csrf
                 <div>
                     <label for="payment_nominal" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Nominal Pembayaran Berikutnya (Rp)</label>
-                    <input id="payment_nominal" name="nominal" type="number" min="1" :max="selectedOrder.remaining" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <input id="payment_nominal" name="nominal" type="number" min="1" :max="selectedOrder.remaining" onwheel="this.blur()" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
                 </div>
                 <div>
                     <label for="payment_date" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Tanggal Pembayaran</label>

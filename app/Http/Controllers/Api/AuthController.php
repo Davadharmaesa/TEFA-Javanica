@@ -25,13 +25,12 @@ class AuthController extends Controller
             return response()->json(['message' => 'Email atau Password Salah!'], 422);
         }
 
-        // 2. Login secara Session (Web)
-        Auth::login($user);
-
-        // 3. Jika Operator tanpa MFA (VIP), langsung masuk
-        // Sesuaikan role-nya di sini
+        // 2. Jika Operator/PIC/Local tanpa MFA (VIP), login langsung dan masuk
         if (app()->isLocal() || strtolower($user->role) === 'operator' || strtolower($user->role) === 'pic') {
-
+            Auth::login($user);
+            if ($request->hasSession()) {
+                $request->session()->regenerate();
+            }
             $user->update(["two_factor_confirmed_at" => now()]);
             return response()->json([
                 'requires_2fa' => false,
@@ -39,10 +38,23 @@ class AuthController extends Controller
             ], 200);
         }
 
-        // 4. Skenario A: Belum setup 2FA
-        if (empty($user->two_factor_secret)) {
-            $secret = Google2FA::generateSecretKey();
-            $user->update(['two_factor_secret' => $secret]);
+        // 3. Skenario A: Belum setup 2FA atau belum pernah konfirmasi scan QR (belum verifikasi OTP)
+        // Jangan login dulu sebelum 2FA terverifikasi, dan jangan kunci secret di DB sebelum dikonfirmasi.
+        if (empty($user->two_factor_secret) || is_null($user->two_factor_confirmed_at)) {
+            $sessionKey = '2fa_pending_secret_' . $user->id;
+            $secret = $user->two_factor_secret;
+
+            if (empty($secret) && $request->hasSession()) {
+                $secret = $request->session()->get($sessionKey);
+            }
+
+            if (empty($secret)) {
+                $secret = Google2FA::generateSecretKey();
+            }
+
+            if ($request->hasSession()) {
+                $request->session()->put($sessionKey, $secret);
+            }
 
             $qrCodeInline = Google2FA::getQRCodeInline(
                 config('app.name'),
@@ -50,7 +62,6 @@ class AuthController extends Controller
                 $secret
             );
 
-            // Tampilkan halaman setup (pastikan file view-nya ada)
             return response()->json([
                 'requires_2fa_setup' => true,
                 'qr_code_url' => $qrCodeInline,
@@ -59,8 +70,7 @@ class AuthController extends Controller
             ]);
         }
 
-        // 5. Skenario B: Sudah setup, minta kode OTP
-        // Tampilkan halaman input 6 angka
+        // 4. Skenario B: Sudah setup & terkonfirmasi, minta kode OTP 6 digit
         return response()->json([
             'requires_2fa' => true,
             'user_id' => $user->id
@@ -82,15 +92,36 @@ class AuthController extends Controller
             return response()->json(['message' => 'User tidak ditemukan!'], 404);
         }
 
+        // Ambil secret dari DB atau dari sesi pending setup
+        $sessionKey = '2fa_pending_secret_' . $user->id;
+        $secret = $user->two_factor_secret;
+        if (empty($secret) && $request->hasSession()) {
+            $secret = $request->session()->get($sessionKey);
+        }
+
+        if (empty($secret)) {
+            return response()->json(['message' => 'Setup 2FA belum dimulai atau sesi kadaluarsa, silakan login ulang.'], 422);
+        }
+
         // Cek OTP pakai Google2FA
-        $valid = Google2FA::verifyKey($user->two_factor_secret, $request->otp);
+        $valid = Google2FA::verifyKey($secret, $request->otp);
 
         if ($valid) {
+            // Simpan secret & tandai sudah dikonfirmasi secara resmi setelah OTP valid
+            $user->update([
+                'two_factor_secret' => $secret,
+                'two_factor_confirmed_at' => now(),
+            ]);
+
+            if ($request->hasSession()) {
+                $request->session()->forget($sessionKey);
+            }
+
             // LOGIN KAN SECARA RESMI DI SINI
             Auth::login($user);
-
-            // Tandai sudah dikonfirmasi
-            $user->update(["two_factor_confirmed_at" => now()]);
+            if ($request->hasSession()) {
+                $request->session()->regenerate();
+            }
 
             // KIRIM RESPONS JSON (Ini yang bikin Alpine seneng)
             return response()->json([

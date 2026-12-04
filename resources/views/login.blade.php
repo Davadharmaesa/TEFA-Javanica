@@ -223,7 +223,15 @@
                         <div class="mb-6 text-center p-5 bg-background border-2 border-dashed border-primary/20 rounded-2xl">
                             <p class="text-[10px] text-primary font-black mb-3 uppercase tracking-widest">Scan Barcode Setup Awal</p>
                             <div x-html="qrUrl" class="mx-auto w-40 h-40 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full border border-border/50 rounded-xl p-3 bg-white shadow-sm"></div>
-                            <p class="text-[10px] text-muted-foreground mt-3 font-mono font-bold uppercase tracking-widest bg-muted/50 py-1.5 rounded-md">Secret: <span x-text="secretKey" class="text-primary"></span></p>
+                            <div class="mt-3">
+                                <button type="button" @click="showManualSecret = !showManualSecret" class="text-[10px] font-bold text-primary/80 hover:text-primary underline tracking-wide">
+                                    <span x-text="showManualSecret ? 'Sembunyikan Kunci Manual' : 'Tidak bisa scan QR? Lihat Kunci Manual'"></span>
+                                </button>
+                                <div x-show="showManualSecret" x-cloak class="mt-2 bg-muted/50 py-1.5 px-2.5 rounded-md border border-border/40">
+                                    <p class="text-[9px] text-muted-foreground uppercase tracking-wider">Kunci Setup Manual (Authenticator):</p>
+                                    <p x-text="secretKey" class="text-[11px] font-mono font-bold text-primary tracking-widest select-all mt-0.5"></p>
+                                </div>
+                            </div>
                         </div>
                     </template>
 
@@ -238,7 +246,7 @@
                             <span x-show="!loading">Verifikasi & Masuk</span>
                             <span x-show="loading" x-cloak class="animate-pulse">Memverifikasi...</span>
                         </button>
-                        <button type="button" @click="step = 'LOGIN'" class="w-full py-2.5 text-xs font-bold text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors rounded-xl hover:bg-muted/50">
+                        <button type="button" @click="cancelMfa()" class="w-full py-2.5 text-xs font-bold text-muted-foreground uppercase tracking-widest hover:text-primary transition-colors rounded-xl hover:bg-muted/50">
                             Kembali ke Login
                         </button>
                     </div>
@@ -265,6 +273,26 @@
                 userId: null,
                 qrUrl: null,
                 secretKey: null,
+                showManualSecret: false,
+
+                init() {
+                    window.addEventListener('pageshow', (event) => {
+                        if (event.persisted) {
+                            this.password = '';
+                            this.cancelMfa();
+                        }
+                    });
+                },
+
+                cancelMfa() {
+                    this.step = 'LOGIN';
+                    this.otp = '';
+                    this.error = '';
+                    this.userId = null;
+                    this.qrUrl = null;
+                    this.secretKey = null;
+                    this.showManualSecret = false;
+                },
 
                 getCsrfToken() {
                     const tag = document.querySelector('meta[name="csrf-token"]');
@@ -300,6 +328,10 @@
                         if (response.ok) {
                             if (data.requires_2fa || data.requires_2fa_setup) {
                                 this.step = 'MFA';
+                                this.otp = '';
+                                this.qrUrl = null;
+                                this.secretKey = null;
+                                this.showManualSecret = false;
                                 this.userId = data.user_id;
                                 if (data.requires_2fa_setup) {
                                     this.qrUrl = data.qr_code_url;
