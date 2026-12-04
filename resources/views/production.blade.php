@@ -792,7 +792,15 @@
                         berat_matang_bersih: this.form.berat_matang_bersih
                     };
                     
-                     
+                    const res = await fetch('{{ url('/internal-api/roasting/batches') }}', {
+                        method: 'POST',
+                        headers: { 
+                            'Content-Type': 'application/json', 
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                        },
+                        body: JSON.stringify(payload)
+                    });
                     
                     const data = await res.json();
                     
