@@ -40,24 +40,29 @@ class PesananKeluarController extends Controller
             'status_pengambilan' => 'nullable|string',
         ]);
 
-        $roastedBean = \App\Models\RoastedBean::findOrFail($validated['roasted_bean_id']);
-        $requestedGram = $validated['jumlah_gram_pesanan'];
-
-        if ($roastedBean->total_stok < $requestedGram) {
-            return response()->json([
-                'message' => 'Stok Roasted Bean di gudang tidak mencukupi (Tersedia: ' . ($roastedBean->total_stok / 1000) . ' kg).'
-            ], 400);
-        }
-
         try {
             \Illuminate\Support\Facades\DB::beginTransaction();
 
-            // 1. FIFO deduction from RoastingBatch
+            $roastedBean = \App\Models\RoastedBean::lockForUpdate()->findOrFail($validated['roasted_bean_id']);
+            $requestedGram = (int) $validated['jumlah_gram_pesanan'];
+
+            if ($roastedBean->total_stok < $requestedGram) {
+                \Illuminate\Support\Facades\DB::rollBack();
+                return response()->json([
+                    'message' => 'Stok Roasted Bean di gudang tidak mencukupi (Tersedia: ' . ($roastedBean->total_stok / 1000) . ' kg).'
+                ], 400);
+            }
+
+            // 1. FIFO deduction from RoastingBatch (berat_matang_bersih & sisa_stok)
             $batches = \App\Models\RoastingBatch::where('roasted_bean_id', $roastedBean->id)
                 ->where('status_batch', 'completed')
-                ->where('berat_matang_bersih', '>', 0)
+                ->where(function ($q) {
+                    $q->where('sisa_stok', '>', 0)
+                        ->orWhere('berat_matang_bersih', '>', 0);
+                })
                 ->orderBy('tanggal_roasting', 'asc')
                 ->orderBy('id', 'asc')
+                ->lockForUpdate()
                 ->get();
 
             $remainingToDeductBatches = $requestedGram;
@@ -65,18 +70,22 @@ class PesananKeluarController extends Controller
             foreach ($batches as $batch) {
                 if ($remainingToDeductBatches <= 0) break;
 
-                $batchStokGram = $batch->berat_matang_bersih * 1000;
-
-                if ($batchStokGram >= $remainingToDeductBatches) {
-                    $newBatchStokGram = $batchStokGram - $remainingToDeductBatches;
-                    $batch->berat_matang_bersih = $newBatchStokGram / 1000;
-                    $batch->save();
-                    $remainingToDeductBatches = 0;
-                } else {
-                    $remainingToDeductBatches -= $batchStokGram;
-                    $batch->berat_matang_bersih = 0;
-                    $batch->save();
+                $batchStokGram = $batch->sisa_stok !== null
+                    ? (int) $batch->sisa_stok
+                    : (int) round($batch->berat_matang_bersih * 1000);
+                if ($batchStokGram <= 0) {
+                    $batchStokGram = (int) round($batch->berat_matang_bersih * 1000);
                 }
+                if ($batchStokGram <= 0) {
+                    continue;
+                }
+
+                $newBatchStokGram = max(0, $batchStokGram - $remainingToDeductBatches);
+                $taken = $batchStokGram - $newBatchStokGram;
+                $batch->sisa_stok = $newBatchStokGram;
+                $batch->berat_matang_bersih = round($newBatchStokGram / 1000, 4);
+                $batch->save();
+                $remainingToDeductBatches -= $taken;
             }
 
             // 2. FIFO deduction from RoastedBeanStock
@@ -84,6 +93,7 @@ class PesananKeluarController extends Controller
                 ->where('stok_gram', '>', 0)
                 ->orderBy('tanggal_roasting', 'asc')
                 ->orderBy('id', 'asc')
+                ->lockForUpdate()
                 ->get();
 
             $remainingToDeductStocks = $requestedGram;

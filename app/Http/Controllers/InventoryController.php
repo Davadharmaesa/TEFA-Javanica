@@ -269,6 +269,33 @@ class InventoryController extends Controller
         Packaging::create($validated);
         return redirect()->route('inventory.index', ['tab' => 'produk'])->with('success', 'Produk Kemasan berhasil ditambahkan!');
     }
+    public function restockPackaging(Request $request)
+    {
+        $validated = $request->validate([
+            'packaging_id' => 'required|exists:packagings,id',
+            'tambah_stok_pcs' => 'required|integer|min:1|max:1000000',
+            'harga_total_pembelian' => 'required|integer|min:0',
+        ]);
+
+        $packaging = Packaging::findOrFail($validated['packaging_id']);
+        $stokLama = (int) $packaging->stok_pcs;
+        $hargaLama = (int) $packaging->harga_satuan;
+        $tambahan = (int) $validated['tambah_stok_pcs'];
+        $totalBeliBaru = (int) $validated['harga_total_pembelian'];
+        $totalStokBaru = $stokLama + $tambahan;
+
+        $packaging->stok_pcs = $totalStokBaru;
+        $packaging->harga_total_pembelian = $totalBeliBaru;
+        $packaging->jumlah_qty_pembelian = $tambahan;
+        $packaging->harga_satuan = $totalStokBaru > 0
+            ? (int) round((($stokLama * $hargaLama) + $totalBeliBaru) / $totalStokBaru)
+            : 0;
+
+        $packaging->save();
+
+        return redirect()->route('inventory.index', ['tab' => 'produk', 'subtab' => 'kemasankosong'])
+            ->with('success', 'Stok berhasil ditambahkan!');
+    }
     public function updatePackaging(Request $request, $id)
     {
         $validated = $request->validate(['nama_kemasan' => 'required|string|max:255', 'tipe' => 'required|string|max:255', 'stok_pcs' => 'required|integer|min:0', 'harga_satuan' => 'required|numeric|min:0']);

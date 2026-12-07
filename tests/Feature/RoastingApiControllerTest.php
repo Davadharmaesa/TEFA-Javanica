@@ -15,7 +15,7 @@ class RoastingApiControllerTest extends TestCase
     {
         parent::setUp();
 
-        // Jalankan artisan migrate agar tabel-tabel (users, green_bean, dll) tercipta di SQLite bayangan
+        // Jalankan artisan migrate 
         $this->artisan('migrate');
     }
 

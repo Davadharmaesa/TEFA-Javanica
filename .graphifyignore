@@ -1,0 +1,17 @@
+vendor/
+node_modules/
+storage/
+bootstrap/cache/
+public/build/
+public/storage/
+baileys_auth_info/
+coverage-xml/
+coverage.xml
+infection.log
+stress_report.html
+tmp/
+.agent/
+.agents/
+.phpunit.cache/
+graphify-out/
+*.log

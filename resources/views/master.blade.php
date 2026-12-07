@@ -343,7 +343,7 @@
                         <th class="p-4">Nama Item</th>
                         <th class="p-4">Kapasitas (Gram)</th>
                         <th class="p-4">Satuan</th>
-                        <th class="p-4 text-right">Harga Satuan (Rp)</th>
+                        <th class="p-4 text-right">HPP Rata-Rata (Gudang)</th>
                         <th class="p-4 text-right">Stok</th>
                         <th class="p-4 text-center pr-6">Aksi</th>
                     </tr>
@@ -555,43 +555,11 @@
                     <input type="text" x-model="formPackaging.nama_kemasan" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all" placeholder="Contoh: Pouch Hitam 200g" />
                 </div>
                 
-                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <div class="space-y-1.5">
-                        <label class="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Kapasitas (Gram)</label>
-                        <input type="number" min="0" max="10000" onwheel="this.blur()" x-model="formPackaging.kapasitas_gram" placeholder="Isi 0 jika non-pouch (stiker, kresek, dll)" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
-                    </div>
-                    <div class="space-y-1.5">
-                        <label class="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Tambah Stok Awal</label>
-                        <input type="number" min="0" max="1000000" onwheel="this.blur()" x-model="formPackaging.stok_pcs" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Ketik jumlah..." />
-                    </div>
+                <div class="space-y-1.5">
+                    <label class="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Kapasitas (Gram)</label>
+                    <input type="number" min="0" max="10000" onwheel="this.blur()" x-model="formPackaging.kapasitas_gram" placeholder="Isi 0 jika non-pouch (stiker, kresek, dll)" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
                 </div>
-
-                <div class="bg-primary/5 border border-primary/20 rounded-xl p-5 space-y-4">
-                    <p class="text-[10px] font-bold text-primary uppercase tracking-widest">Kalkulator Pembantu Harga Satuan</p>
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="space-y-1.5">
-                            <label class="text-[10px] font-bold text-muted-foreground uppercase">Total Pembelian (Rp)</label>
-                            <input type="text" 
-                                   :value="window.formatRupiahString(formPackaging.harga_total_pembelian)" 
-                                   @input="formPackaging.harga_total_pembelian = window.parseRupiahString($event.target.value)" 
-                                   class="w-full bg-background border border-border/60 rounded-xl px-4 py-2.5 text-sm font-mono font-medium text-primary focus:outline-none focus:ring-2 focus:ring-primary/50" 
-                                   placeholder="Total Bayar..." />
-                        </div>
-                        <div class="space-y-1.5">
-                            <label class="text-[10px] font-bold text-muted-foreground uppercase">Jumlah Qty Beli</label>
-                            <input type="number" min="1" max="1000000" onwheel="this.blur()" x-model="formPackaging.jumlah_qty_pembelian" class="w-full bg-background border border-border/60 rounded-xl px-4 py-2.5 text-sm font-mono font-medium text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" placeholder="Jml Barang..." />
-                        </div>
-                    </div>
-                    <div class="space-y-1.5 pt-3 border-t border-primary/10">
-                        <label class="text-[10px] font-bold text-primary uppercase tracking-widest">Harga Satuan Rill (Rp)</label>
-                        <input type="text" 
-                               :value="window.formatRupiahString(formPackaging.harga_satuan)" 
-                               @input="formPackaging.harga_satuan = window.parseRupiahString($event.target.value)" 
-                               class="w-full bg-white border border-border/60 rounded-xl px-4 py-3 text-lg font-mono font-black text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder:text-muted/40 placeholder:text-sm placeholder:font-sans" 
-                               placeholder="Bisa diketik manual..." />
-                        <span class="text-[9px] font-bold text-muted-foreground">*Terisi otomatis jika kalkulator diisi. Tetap bisa diedit manual.</span>
-                    </div>
-                </div>
+                <p class="text-[11px] text-muted-foreground italic">*Master Kemasan hanya untuk mendaftarkan jenis kemasan. Harga satuan (rata-rata tertimbang) dan stok dicatat otomatis saat pembelian di menu <strong>Gudang → Kemasan Kosong → Restok Kemasan</strong>.</p>
             </div>
 
             <div class="mt-8 flex gap-3">
@@ -643,7 +611,7 @@
             formBiaya: { id: null, nama: '', kategori: 'Overhead', satuan: '', harga: '' },
             formGreenBean: { id: null, nama_biji: '', asal_kopi: '' },
             formRoastedBean: { id: null, nama_kopi: '', bentuk_akhir: '' },
-            formPackaging: { id: null, tipe: 'Pouch Alumunium', custom_tipe: '', nama_kemasan: '', kapasitas_gram: '', satuan: 'pcs', custom_satuan: '', harga_satuan: '', harga_total_pembelian: '', jumlah_qty_pembelian: '', stok_pcs: '' },
+            formPackaging: { id: null, tipe: 'Pouch Alumunium', custom_tipe: '', nama_kemasan: '', kapasitas_gram: '', satuan: 'pcs', custom_satuan: '', harga_satuan: '', stok_pcs: 0 },
 
             dataBiaya: [
                 { id: 1, nama: 'Gas Elpiji 3Kg', kategori: 'Overhead', satuan: 'Tabung', harga: 20000 },
@@ -701,16 +669,6 @@
 
             init() {
                 this.fetchData();
-                this.$watch('formPackaging.harga_total_pembelian', () => this.calculateHargaSatuan());
-                this.$watch('formPackaging.jumlah_qty_pembelian', () => this.calculateHargaSatuan());
-            },
-
-            calculateHargaSatuan() {
-                const total = Number(this.formPackaging.harga_total_pembelian) || 0;
-                const qty = Number(this.formPackaging.jumlah_qty_pembelian) || 0;
-                if (qty > 0) {
-                    this.formPackaging.harga_satuan = Math.round(total / qty);
-                }
             },
 
             async fetchData() {
@@ -760,7 +718,7 @@
                 if(this.activeTab === 'biaya') this.formBiaya = { id: null, nama: '', kategori: 'Overhead', satuan: '', harga: '' };
                 if(this.activeTab === 'greenbean') this.formGreenBean = { id: null, nama_biji: '', asal_kopi: '' };
                 if(this.activeTab === 'roastedbean') this.formRoastedBean = { id: null, nama_kopi: '', bentuk_akhir: '' };
-                if(this.activeTab === 'packaging') this.formPackaging = { id: null, tipe: 'Pouch Alumunium', custom_tipe: '', nama_kemasan: '', kapasitas_gram: '', satuan: 'pcs', custom_satuan: '', harga_satuan: '', harga_total_pembelian: '', jumlah_qty_pembelian: '', stok_pcs: '' };
+                if(this.activeTab === 'packaging') this.formPackaging = { id: null, tipe: 'Pouch Alumunium', custom_tipe: '', nama_kemasan: '', kapasitas_gram: '', satuan: 'pcs', custom_satuan: '' };
                 this.isModalOpen = true;
             },
 
@@ -795,10 +753,6 @@
                     kapasitas_gram: item.kapasitas_gram ?? 0,
                     satuan: isCustomUnit ? 'Lainnya' : (item.satuan || 'pcs'),
                     custom_satuan: isCustomUnit ? item.satuan : '',
-                    harga_satuan: item.harga_satuan,
-                    harga_total_pembelian: item.harga_total_pembelian ?? '',
-                    jumlah_qty_pembelian: item.jumlah_qty_pembelian ?? '',
-                    stok_pcs: item.stok_pcs ?? '',
                 };
                 this.isModalOpen = true;
             },
@@ -896,10 +850,11 @@
                         tipe: customTipe,
                         satuan: customSatuan,
                         kapasitas_gram: Number(this.formPackaging.kapasitas_gram || 0),
-                        stok_pcs: Number(this.formPackaging.stok_pcs || 0),
                     };
                     delete payload.custom_tipe;
                     delete payload.custom_satuan;
+                    delete payload.harga_satuan;
+                    delete payload.stok_pcs;
 
                     const res = await fetch(url, {
                         method: method,

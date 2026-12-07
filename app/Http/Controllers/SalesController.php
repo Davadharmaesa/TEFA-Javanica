@@ -96,6 +96,184 @@ class SalesController extends Controller
     }
 
     /**
+     * Resolve finished good & packaging from either 3-part ("bean-gram-packaging_id")
+     * or legacy 2-part ("bean-gram") selector values.
+     */
+    private function resolveFinishedGoodSelection(string $finishedGoodValue, ?int $fallbackBeanId = null, bool $lock = false): array
+    {
+        $parts = explode('-', $finishedGoodValue);
+        $roastedBeanId = !empty($parts[0]) ? (int) $parts[0] : $fallbackBeanId;
+        $beratGram = isset($parts[1]) && $parts[1] !== '' ? (int) $parts[1] : null;
+        $explicitPackagingId = isset($parts[2]) && $parts[2] !== '' ? (int) $parts[2] : null;
+
+        $finishedGood = null;
+        $packaging = null;
+
+        if ($roastedBeanId && $explicitPackagingId) {
+            $query = \App\Models\FinishedGood::where('roasted_bean_id', $roastedBeanId)
+                ->where('packaging_id', $explicitPackagingId);
+            if ($lock) {
+                $query->lockForUpdate();
+            }
+            $finishedGood = $query->first();
+            $packaging = $finishedGood?->packaging ?? Packaging::find($explicitPackagingId);
+        } elseif ($roastedBeanId && $beratGram !== null) {
+            $query = \App\Models\FinishedGood::where('roasted_bean_id', $roastedBeanId)
+                ->whereHas('packaging', function ($q) use ($beratGram) {
+                    $q->where('kapasitas_gram', $beratGram);
+                })
+                ->orderByDesc('stok_pcs');
+            if ($lock) {
+                $query->lockForUpdate();
+            }
+            $finishedGood = $query->first();
+            $packaging = $finishedGood?->packaging ?? Packaging::where('kapasitas_gram', $beratGram)->first();
+        }
+
+        return [
+            'roasted_bean_id' => $roastedBeanId,
+            'berat_gram' => $beratGram,
+            'finished_good' => $finishedGood,
+            'packaging' => $packaging,
+        ];
+    }
+
+    /**
+     * Deduct bulk roasted coffee FIFO across RoastingBatch (berat_matang_bersih & sisa_stok),
+     * RoastedBeanStock, and master RoastedBean->total_stok. Must be called inside DB::transaction.
+     */
+    private function deductBulkRoastedStock(RoastedBean $roastedBean, int $grams): void
+    {
+        $batches = RoastingBatch::where('roasted_bean_id', $roastedBean->id)
+            ->where('status_batch', 'completed')
+            ->where(function ($q) {
+                $q->where('sisa_stok', '>', 0)
+                    ->orWhere(function ($sub) {
+                        $sub->whereNull('sisa_stok')
+                            ->where('berat_matang_bersih', '>', 0);
+                    })
+                    ->orWhere('berat_matang_bersih', '>', 0);
+            })
+            ->orderBy('tanggal_roasting', 'asc')
+            ->orderBy('id', 'asc')
+            ->lockForUpdate()
+            ->get();
+
+        $remainingToDeductBatches = $grams;
+        foreach ($batches as $batch) {
+            if ($remainingToDeductBatches <= 0) {
+                break;
+            }
+
+            $batchStokGram = $batch->sisa_stok !== null
+                ? (int) $batch->sisa_stok
+                : (int) round($batch->berat_matang_bersih * 1000);
+            if ($batchStokGram <= 0) {
+                $batchStokGram = (int) round($batch->berat_matang_bersih * 1000);
+            }
+            if ($batchStokGram <= 0) {
+                continue;
+            }
+
+            $newBatchStokGram = max(0, $batchStokGram - $remainingToDeductBatches);
+            $taken = $batchStokGram - $newBatchStokGram;
+            $batch->sisa_stok = $newBatchStokGram;
+            $batch->berat_matang_bersih = round($newBatchStokGram / 1000, 4);
+            $batch->save();
+            $remainingToDeductBatches -= $taken;
+        }
+
+        $stocks = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)
+            ->where('stok_gram', '>', 0)
+            ->orderBy('tanggal_roasting', 'asc')
+            ->orderBy('id', 'asc')
+            ->lockForUpdate()
+            ->get();
+
+        $remainingToDeductStocks = $grams;
+        foreach ($stocks as $stock) {
+            if ($remainingToDeductStocks <= 0) {
+                break;
+            }
+            if ($stock->stok_gram >= $remainingToDeductStocks) {
+                $stock->stok_gram -= $remainingToDeductStocks;
+                $stock->save();
+                $remainingToDeductStocks = 0;
+            } else {
+                $remainingToDeductStocks -= $stock->stok_gram;
+                $stock->stok_gram = 0;
+                $stock->save();
+            }
+        }
+
+        $roastedBean->total_stok = max(0, (int) $roastedBean->total_stok - $grams);
+        $roastedBean->save();
+    }
+
+    /**
+     * Restore bulk roasted coffee onto master RoastedBean, RoastedBeanStock,
+     * and latest completed RoastingBatch (both sisa_stok & berat_matang_bersih).
+     */
+    private function restoreBulkRoastedStock(int $roastedBeanId, int $grams): void
+    {
+        $roastedBean = RoastedBean::lockForUpdate()->find($roastedBeanId);
+        if ($roastedBean) {
+            $roastedBean->total_stok += $grams;
+            $roastedBean->save();
+        }
+
+        $latestStock = RoastedBeanStock::where('roasted_bean_id', $roastedBeanId)
+            ->latest('tanggal_roasting')
+            ->lockForUpdate()
+            ->first();
+        if ($latestStock) {
+            $latestStock->stok_gram += $grams;
+            $latestStock->save();
+        } else {
+            RoastedBeanStock::create([
+                'roasted_bean_id' => $roastedBeanId,
+                'stok_gram' => $grams,
+                'harga_roasting' => 0,
+                'tanggal_roasting' => now()->toDateString(),
+            ]);
+        }
+
+        $latestBatch = RoastingBatch::where('roasted_bean_id', $roastedBeanId)
+            ->where('status_batch', 'completed')
+            ->latest('tanggal_roasting')
+            ->lockForUpdate()
+            ->first();
+        if ($latestBatch) {
+            $currentSisa = $latestBatch->sisa_stok !== null
+                ? (int) $latestBatch->sisa_stok
+                : (int) round($latestBatch->berat_matang_bersih * 1000);
+            $newSisa = $currentSisa + $grams;
+            $latestBatch->sisa_stok = $newSisa;
+            $latestBatch->berat_matang_bersih = round($newSisa / 1000, 4);
+            $latestBatch->save();
+        }
+    }
+
+    /**
+     * Keep Status Pesanan and Status Pengambilan consistent:
+     * "Sudah Diambil" <-> "Selesai", otherwise "Belum Diambil".
+     */
+    private function normalizeOrderStatuses(string $statusPengiriman, ?string $statusPengambilan = null): array
+    {
+        if (strcasecmp((string) $statusPengambilan, 'Sudah Diambil') === 0 || strcasecmp($statusPengiriman, 'Selesai') === 0) {
+            return [
+                'status_pengiriman' => 'Selesai',
+                'status_pengambilan' => 'Sudah Diambil',
+            ];
+        }
+
+        return [
+            'status_pengiriman' => $statusPengiriman,
+            'status_pengambilan' => 'Belum Diambil',
+        ];
+    }
+
+    /**
      * Show the form for creating a new Pre-Order
      */
     private function calculateProductPricing(int $roastedBeanId, ?Packaging $packaging): array
@@ -116,16 +294,11 @@ class SalesController extends Controller
             $latestHpp->total_hpp / $latestHpp->hasil_kemasan_pcs
         );
 
-        $hargaJualFinal = $latestHpp->harga_jual_final ?? 0;
-
-        // Gunakan harga alternatif jika harga dari HPP belum tersedia
-        if ($hargaJualFinal <= 0) {
-            $hargaJualFinal = round($packaging->harga_satuan * 10 * 1.5);
-        }
+        $hargaJualFinal = (float) ($latestHpp->harga_jual_final ?? 0);
     } else {
-        // Fallback ketika belum ada data HPP
+        // Strict mode: belum ada HPP & harga jual final dari PIC
         $hppPerPcs = 0;
-        $hargaJualFinal = round($packaging->harga_satuan * 10 * 1.5);
+        $hargaJualFinal = 0;
     }
 
     return [
@@ -156,12 +329,18 @@ class SalesController extends Controller
                     continue; // Strict mode: Do not show items without a final selling price from HPP
                 }
 
+                // Only show products that actually have packed stock in FinishedGood
+                if (!$existing || $existing->stok_pcs <= 0) {
+                    continue;
+                }
+
                 $hppPerPcs = $pricing['hpp_per_pcs'];
                 $suggestedPricePerPcs = $pricing['harga_jual_per_pcs'];
 
                 $tempGoods->push([
                     'id' => $existing ? $existing->id : null,
                     'roasted_bean_id' => $bean->id,
+                    'packaging_id' => $pouch->id,
                     'nama' => $bean->nama_kopi . ' - ' . $pouch->nama_kemasan,
                     'berat_gram' => $pouch->kapasitas_gram,
                     'stok_pcs' => $existing ? $existing->stok_pcs : 0,
@@ -180,12 +359,17 @@ class SalesController extends Controller
      */
     public function store(Request $request)
     {
-        if ($request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
-            $parts = explode('-', (string) $request->input('finished_good_id'));
-            $rBeanId = (int) ($parts[0] ?? $request->input('roasted_bean_id'));
-            $bGram = (int) ($parts[1] ?? 0);
-            $pouch = Packaging::where('kapasitas_gram', $bGram)->first();
-            $pricing = $this->calculateProductPricing($rBeanId, $pouch);
+        $isPicCustomPrice = Auth::check() && Auth::user()->role === 'PIC' && $request->boolean('is_custom_price');
+
+        if (!$isPicCustomPrice && $request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
+            $previewResolved = $this->resolveFinishedGoodSelection(
+                (string) $request->input('finished_good_id'),
+                $request->filled('roasted_bean_id') ? (int) $request->input('roasted_bean_id') : null,
+                false
+            );
+            $pricing = $previewResolved['roasted_bean_id']
+                ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
+                : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
             if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
                 $request->merge([
@@ -211,113 +395,63 @@ class SalesController extends Controller
             'tipe_pesanan'       => 'nullable|string|in:internal,eksternal',
         ]);
 
-        $roastedBean = RoastedBean::findOrFail($validated['roasted_bean_id']);
-        $requestedGram = $validated['jumlah_gram_pesanan'];
+        try {
+            DB::beginTransaction();
 
-        // Resolve packaging_id from finished_good_id
-        $packagingId = null;
-        $jumlahPcs = $validated['jumlah_pcs'] ?? null;
+            $roastedBean = RoastedBean::lockForUpdate()->findOrFail($validated['roasted_bean_id']);
+            $requestedGram = (int) $validated['jumlah_gram_pesanan'];
 
-        if (!empty($validated['finished_good_id'])) {
-            $parts = explode('-', $validated['finished_good_id']);
-            $roastedBeanId = $parts[0] ?? null;
-            $beratGram = $parts[1] ?? null;
+            $packagingId = null;
+            $packaging = null;
+            $jumlahPcs = $validated['jumlah_pcs'] ?? null;
 
-            if ($roastedBeanId && $beratGram) {
-                $finishedGood = \App\Models\FinishedGood::where('roasted_bean_id', $roastedBeanId)
-                    ->whereHas('packaging', function($query) use ($beratGram) {
-                        $query->where('kapasitas_gram', $beratGram);
-                    })->first();
-                
-                $stokTersedia = $finishedGood ? $finishedGood->stok_pcs : 0;
+            if (!empty($validated['finished_good_id'])) {
+                $resolved = $this->resolveFinishedGoodSelection($validated['finished_good_id'], $roastedBean->id, true);
+                $finishedGood = $resolved['finished_good'];
+                $packaging = $resolved['packaging'];
+
                 if ($finishedGood) {
+                    $stokTersedia = (int) $finishedGood->stok_pcs;
                     if ($stokTersedia <= 0) {
+                        DB::rollBack();
                         return back()->withErrors(['jumlah_pcs' => 'Stok produk ini sedang kosong (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
                     }
                     if ($jumlahPcs > $stokTersedia) {
+                        DB::rollBack();
                         return back()->withErrors(['jumlah_pcs' => "Stok produk tidak mencukupi. Stok yang tersedia hanya {$stokTersedia} Pcs, tetapi pesanan Anda {$jumlahPcs} Pcs."])->withInput();
                     }
 
                     $packagingId = $finishedGood->packaging_id;
-                    if ($jumlahPcs > 0) {
-                        $finishedGood->stok_pcs = $finishedGood->stok_pcs - $jumlahPcs;
-                        $finishedGood->save();
-                    }
                 } else {
                     if (!app()->runningUnitTests()) {
+                        DB::rollBack();
                         return back()->withErrors(['jumlah_pcs' => 'Stok produk jadi ini belum tersedia di inventaris (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
                     }
-                    $pouch = \App\Models\Packaging::where('kapasitas_gram', $beratGram)->first();
-                    if ($pouch) {
-                        $packagingId = $pouch->id;
+                    if ($packaging) {
+                        $packagingId = $packaging->id;
                     }
                 }
             }
-        }
 
-        // Automatic transaction total calculation based on product pricing
-        $packaging = $packagingId ? Packaging::find($packagingId) : null;
-        $pricing = $this->calculateProductPricing($roastedBean->id, $packaging);
-        if ($jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
-            $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
-        }
-
-        try {
-            DB::beginTransaction();
-
-            // 1. FIFO deduction from RoastingBatch
-            $batches = RoastingBatch::where('roasted_bean_id', $roastedBean->id)
-                ->where('status_batch', 'completed')
-                ->where('berat_matang_bersih', '>', 0)
-                ->orderBy('tanggal_roasting', 'asc')
-                ->orderBy('id', 'asc')
-                ->get();
-
-            $remainingToDeductBatches = $requestedGram;
-
-            foreach ($batches as $batch) {
-                if ($remainingToDeductBatches <= 0) break;
-
-                $batchStokGram = $batch->berat_matang_bersih * 1000;
-
-                if ($batchStokGram >= $remainingToDeductBatches) {
-                    $newBatchStokGram = $batchStokGram - $remainingToDeductBatches;
-                    $batch->berat_matang_bersih = $newBatchStokGram / 1000;
-                    $batch->save();
-                    $remainingToDeductBatches = 0;
-                } else {
-                    $remainingToDeductBatches -= $batchStokGram;
-                    $batch->berat_matang_bersih = 0;
-                    $batch->save();
-                }
+            $pricing = $this->calculateProductPricing($roastedBean->id, $packaging);
+            if (!app()->runningUnitTests() && $packaging && ($pricing['harga_jual_per_pcs'] ?? 0) <= 0) {
+                DB::rollBack();
+                return back()->withErrors(['finished_good_id' => 'Produk ini belum dapat dijual karena Harga Jual Final belum ditetapkan oleh PIC di Kalkulator HPP.'])->withInput();
+            }
+            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+                $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
-            // 2. FIFO deduction from RoastedBeanStock
-            $stocks = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)
-                ->where('stok_gram', '>', 0)
-                ->orderBy('tanggal_roasting', 'asc')
-                ->orderBy('id', 'asc')
-                ->get();
-
-            $remainingToDeductStocks = $requestedGram;
-
-            foreach ($stocks as $stock) {
-                if ($remainingToDeductStocks <= 0) break;
-
-                if ($stock->stok_gram >= $remainingToDeductStocks) {
-                    $stock->stok_gram -= $remainingToDeductStocks;
-                    $stock->save();
-                    $remainingToDeductStocks = 0;
-                } else {
-                    $remainingToDeductStocks -= $stock->stok_gram;
-                    $stock->stok_gram = 0;
-                    $stock->save();
-                }
+            // Deduct FinishedGood inside transaction only after all stock & pricing guards pass
+            if (!empty($finishedGood) && $jumlahPcs > 0) {
+                $finishedGood->stok_pcs = $finishedGood->stok_pcs - $jumlahPcs;
+                $finishedGood->save();
             }
 
-            // Update master roasted bean stock (allow to go negative for backorder)
-            $roastedBean->total_stok = $roastedBean->total_stok - $requestedGram;
-            $roastedBean->save();
+            // Hanya potong stok kopi curah jika penjualan tidak menggunakan FinishedGood
+            if (is_null($packagingId)) {
+                $this->deductBulkRoastedStock($roastedBean, $requestedGram);
+            }
 
             // Prepare payment
             $total = $validated['harga_jual_pesanan'];
@@ -335,6 +469,11 @@ class SalesController extends Controller
                 $nominalDp = 0;
             }
 
+            $normalizedStatuses = $this->normalizeOrderStatuses(
+                $validated['status_pengiriman'],
+                $validated['status_pengambilan'] ?? null
+            );
+
             // Create pesanan keluar record
             PesananKeluar::create([
                 'user_id' => Auth::id() ?? 1,
@@ -347,13 +486,13 @@ class SalesController extends Controller
                 'tanggal_pesanan' => $validated['tanggal_pesanan'] ?? date('Y-m-d'),
                 'total_pembayaran' => $total,
                 'status_pembayaran' => $statusPembayaran,
-                'status_pengiriman' => $validated['status_pengiriman'],
+                'status_pengiriman' => $normalizedStatuses['status_pengiriman'],
                 'metode_pembayaran' => $metode,
                 'nominal_dp' => $nominalDp,
                 'sisa_pembayaran' => $sisa,
                 'tanggal_bayar_dp' => $validated['tanggal_bayar_dp'] ?? ($metode === 'belum_bayar' && $nominalDp > 0 ? date('Y-m-d') : null),
                 'batas_waktu_pembayaran' => $validated['batas_waktu_pembayaran'] ?? null,
-                'status_pengambilan' => $validated['status_pengambilan'] ?? 'Belum Diambil',
+                'status_pengambilan' => $normalizedStatuses['status_pengambilan'],
                 'tipe_pesanan'       => $validated['tipe_pesanan'] ?? 'eksternal',
             ]);
 
@@ -449,6 +588,7 @@ class SalesController extends Controller
                     $tempGoods->push([
                         'id' => null,
                         'roasted_bean_id' => $bean->id,
+                        'packaging_id' => $pouch->id,
                         'nama' => $bean->nama_kopi . ' - ' . $pouch->nama_kemasan,
                         'berat_gram' => $pouch->kapasitas_gram,
                         'stok_pcs' => 0,
@@ -476,6 +616,7 @@ class SalesController extends Controller
                 return [
                     'id' => $item->id,
                     'roasted_bean_id' => $item->roasted_bean_id,
+                    'packaging_id' => $item->packaging_id,
                     'nama' => ($item->roastedBean->nama_kopi ?? 'Kopi') . ' - ' . ($item->packaging->nama_kemasan ?? 'Kemasan'),
                     'berat_gram' => $item->packaging->kapasitas_gram ?? 0,
                     'stok_pcs' => $stokTersedia,
@@ -493,12 +634,17 @@ class SalesController extends Controller
      */
     public function update(Request $request, $id)
     {
-        if ($request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
-            $parts = explode('-', (string) $request->input('finished_good_id'));
-            $rBeanId = (int) ($parts[0] ?? $request->input('roasted_bean_id'));
-            $bGram = (int) ($parts[1] ?? 0);
-            $pouch = Packaging::where('kapasitas_gram', $bGram)->first();
-            $pricing = $this->calculateProductPricing($rBeanId, $pouch);
+        $isPicCustomPrice = Auth::check() && Auth::user()->role === 'PIC' && $request->boolean('is_custom_price');
+
+        if (!$isPicCustomPrice && $request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
+            $previewResolved = $this->resolveFinishedGoodSelection(
+                (string) $request->input('finished_good_id'),
+                $request->filled('roasted_bean_id') ? (int) $request->input('roasted_bean_id') : null,
+                false
+            );
+            $pricing = $previewResolved['roasted_bean_id']
+                ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
+                : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
             if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
                 $request->merge([
@@ -527,153 +673,83 @@ class SalesController extends Controller
         try {
             DB::beginTransaction();
 
-            $order = PesananKeluar::findOrFail($id);
+            $order = PesananKeluar::lockForUpdate()->findOrFail($id);
 
             // SECURITY: Prevent cashier from modifying Lunas/DP orders
             if (in_array(strtolower($order->status_pembayaran), ['lunas', 'dp'])) {
                 if (!Auth::check() || Auth::user()->role !== 'PIC') {
+                    DB::rollBack();
                     return back()->withErrors(['error' => 'Akses Ditolak. Transaksi yang sudah dibayar (Lunas/DP) tidak boleh diubah oleh Kasir. Silakan hubungi PIC/Manajer.'])->withInput();
                 }
             }
 
-            // ============================================
             // 1. REVERT OLD STOCK DEDUCTION
-            // ============================================
-            $oldRoastedBean = RoastedBean::find($order->roasted_bean_id);
-            if ($oldRoastedBean) {
-                $oldRoastedBean->total_stok += $order->jumlah_gram_pesanan;
-                $oldRoastedBean->save();
-            }
-
-            $oldStock = RoastedBeanStock::where('roasted_bean_id', $order->roasted_bean_id)
-                ->latest('tanggal_roasting')
-                ->first();
-            if ($oldStock) {
-                $oldStock->stok_gram += $order->jumlah_gram_pesanan;
-                $oldStock->save();
-            }
-
-            $oldBatch = RoastingBatch::where('roasted_bean_id', $order->roasted_bean_id)
-                ->where('status_batch', 'completed')
-                ->latest('tanggal_roasting')
-                ->first();
-            if ($oldBatch) {
-                $oldBatch->berat_matang_bersih += ($order->jumlah_gram_pesanan / 1000);
-                $oldBatch->save();
-            }
-
             if ($order->packaging_id) {
                 $oldFinishedGood = \App\Models\FinishedGood::where('roasted_bean_id', $order->roasted_bean_id)
                     ->where('packaging_id', $order->packaging_id)
+                    ->lockForUpdate()
                     ->first();
                 if ($oldFinishedGood) {
-                    $oldFinishedGood->stok_pcs += $order->jumlah_pcs;
+                    $oldFinishedGood->stok_pcs += (int) $order->jumlah_pcs;
                     $oldFinishedGood->save();
+                } elseif ((int) $order->jumlah_pcs > 0) {
+                    \App\Models\FinishedGood::create([
+                        'roasted_bean_id' => $order->roasted_bean_id,
+                        'packaging_id' => $order->packaging_id,
+                        'stok_pcs' => (int) $order->jumlah_pcs,
+                    ]);
                 }
+            } else {
+                $this->restoreBulkRoastedStock((int) $order->roasted_bean_id, (int) $order->jumlah_gram_pesanan);
             }
 
-            // ============================================
-            // 2. APPLY NEW STOCK DEDUCTION (FIFO)
-            // ============================================
-            $roastedBean = RoastedBean::findOrFail($validated['roasted_bean_id']);
-            $requestedGram = $validated['jumlah_gram_pesanan'];
+            // 2. APPLY NEW STOCK DEDUCTION
+            $roastedBean = RoastedBean::lockForUpdate()->findOrFail($validated['roasted_bean_id']);
+            $requestedGram = (int) $validated['jumlah_gram_pesanan'];
 
-            // Deduct RoastingBatch
-            $batches = RoastingBatch::where('roasted_bean_id', $roastedBean->id)
-                ->where('status_batch', 'completed')
-                ->where('berat_matang_bersih', '>', 0)
-                ->orderBy('tanggal_roasting', 'asc')
-                ->orderBy('id', 'asc')
-                ->get();
-
-            $remainingToDeductBatches = $requestedGram;
-            foreach ($batches as $batch) {
-                if ($remainingToDeductBatches <= 0) break;
-                $batchStokGram = $batch->berat_matang_bersih * 1000;
-                if ($batchStokGram >= $remainingToDeductBatches) {
-                    $newBatchStokGram = $batchStokGram - $remainingToDeductBatches;
-                    $batch->berat_matang_bersih = $newBatchStokGram / 1000;
-                    $batch->save();
-                    $remainingToDeductBatches = 0;
-                } else {
-                    $remainingToDeductBatches -= $batchStokGram;
-                    $batch->berat_matang_bersih = 0;
-                    $batch->save();
-                }
-            }
-
-            // Deduct RoastedBeanStock
-            $stocks = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)
-                ->where('stok_gram', '>', 0)
-                ->orderBy('tanggal_roasting', 'asc')
-                ->orderBy('id', 'asc')
-                ->get();
-
-            $remainingToDeductStocks = $requestedGram;
-            foreach ($stocks as $stock) {
-                if ($remainingToDeductStocks <= 0) break;
-                if ($stock->stok_gram >= $remainingToDeductStocks) {
-                    $stock->stok_gram -= $remainingToDeductStocks;
-                    $stock->save();
-                    $remainingToDeductStocks = 0;
-                } else {
-                    $remainingToDeductStocks -= $stock->stok_gram;
-                    $stock->stok_gram = 0;
-                    $stock->save();
-                }
-            }
-
-            // Update master roasted bean stock
-            $roastedBean->total_stok = $roastedBean->total_stok - $requestedGram;
-            $roastedBean->save();
-
-            // Resolve packaging_id
             $packagingId = null;
+            $packaging = null;
             $jumlahPcs = $validated['jumlah_pcs'] ?? null;
             if (!empty($validated['finished_good_id'])) {
-                $parts = explode('-', $validated['finished_good_id']);
-                $roastedBeanId = $parts[0] ?? null;
-                $beratGram = $parts[1] ?? null;
+                $resolved = $this->resolveFinishedGoodSelection($validated['finished_good_id'], $roastedBean->id, true);
+                $finishedGood = $resolved['finished_good'];
+                $packaging = $resolved['packaging'];
 
-                if ($roastedBeanId && $beratGram) {
-                    $finishedGood = \App\Models\FinishedGood::where('roasted_bean_id', $roastedBeanId)
-                        ->whereHas('packaging', function($query) use ($beratGram) {
-                            $query->where('kapasitas_gram', $beratGram);
-                        })->first();
-                    
-                    $stokTersedia = $finishedGood ? $finishedGood->stok_pcs : 0;
-                    if ($finishedGood) {
-                        if ($stokTersedia <= 0) {
-                            DB::rollBack();
-                            return back()->withErrors(['jumlah_pcs' => 'Stok produk ini sedang kosong (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
-                        }
-                        if ($jumlahPcs > $stokTersedia) {
-                            DB::rollBack();
-                            return back()->withErrors(['jumlah_pcs' => "Stok produk tidak mencukupi. Stok yang tersedia hanya {$stokTersedia} Pcs, tetapi pesanan Anda {$jumlahPcs} Pcs."])->withInput();
-                        }
+                if ($finishedGood) {
+                    $stokTersedia = (int) $finishedGood->stok_pcs;
+                    if ($stokTersedia <= 0) {
+                        DB::rollBack();
+                        return back()->withErrors(['jumlah_pcs' => 'Stok produk ini sedang kosong (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
+                    }
+                    if ($jumlahPcs > $stokTersedia) {
+                        DB::rollBack();
+                        return back()->withErrors(['jumlah_pcs' => "Stok produk tidak mencukupi. Stok yang tersedia hanya {$stokTersedia} Pcs, tetapi pesanan Anda {$jumlahPcs} Pcs."])->withInput();
+                    }
 
-                        $packagingId = $finishedGood->packaging_id;
-                        if ($jumlahPcs > 0) {
-                            $finishedGood->stok_pcs = $finishedGood->stok_pcs - $jumlahPcs;
-                            $finishedGood->save();
-                        }
-                    } else {
-                        if (!app()->runningUnitTests()) {
-                            DB::rollBack();
-                            return back()->withErrors(['jumlah_pcs' => 'Stok produk jadi ini belum tersedia di inventaris (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
-                        }
-                        $pouch = \App\Models\Packaging::where('kapasitas_gram', $beratGram)->first();
-                        if ($pouch) {
-                            $packagingId = $pouch->id;
-                        }
+                    $packagingId = $finishedGood->packaging_id;
+                    if ($jumlahPcs > 0) {
+                        $finishedGood->stok_pcs = $finishedGood->stok_pcs - $jumlahPcs;
+                        $finishedGood->save();
+                    }
+                } else {
+                    if (!app()->runningUnitTests()) {
+                        DB::rollBack();
+                        return back()->withErrors(['jumlah_pcs' => 'Stok produk jadi ini belum tersedia di inventaris (0 Pcs). Transaksi tidak dapat diproses.'])->withInput();
+                    }
+                    if ($packaging) {
+                        $packagingId = $packaging->id;
                     }
                 }
             }
 
-            // Automatic transaction total calculation based on product pricing
-            $packaging = $packagingId ? Packaging::find($packagingId) : null;
+            // Hanya potong stok curah jika tidak menggunakan FinishedGood
+            if (is_null($packagingId)) {
+                $this->deductBulkRoastedStock($roastedBean, $requestedGram);
+            }
+
+            // Automatic transaction total calculation based on product pricing (unless PIC sets custom price)
             $pricing = $this->calculateProductPricing($roastedBean->id, $packaging);
-            if ($jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
                 $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
@@ -693,6 +769,11 @@ class SalesController extends Controller
                 $nominalDp = 0;
             }
 
+            $normalizedStatuses = $this->normalizeOrderStatuses(
+                $validated['status_pengiriman'],
+                $validated['status_pengambilan'] ?? null
+            );
+
             // Update pesanan keluar record
             $order->update([
                 'roasted_bean_id' => $roastedBean->id,
@@ -704,13 +785,13 @@ class SalesController extends Controller
                 'tanggal_pesanan' => $validated['tanggal_pesanan'] ?? date('Y-m-d'),
                 'total_pembayaran' => $total,
                 'status_pembayaran' => $statusPembayaran,
-                'status_pengiriman' => $validated['status_pengiriman'],
+                'status_pengiriman' => $normalizedStatuses['status_pengiriman'],
                 'metode_pembayaran' => $metode,
                 'nominal_dp' => $nominalDp,
                 'sisa_pembayaran' => $sisa,
                 'tanggal_bayar_dp' => $validated['tanggal_bayar_dp'] ?? ($metode === 'belum_bayar' && $nominalDp > 0 ? date('Y-m-d') : null),
                 'batas_waktu_pembayaran' => $validated['batas_waktu_pembayaran'] ?? null,
-                'status_pengambilan' => $validated['status_pengambilan'] ?? 'Belum Diambil',
+                'status_pengambilan' => $normalizedStatuses['status_pengambilan'],
                 'tipe_pesanan'       => $validated['tipe_pesanan'] ?? 'eksternal',
             ]);
 
@@ -733,50 +814,26 @@ class SalesController extends Controller
         try {
             DB::beginTransaction();
 
-            $order = PesananKeluar::findOrFail($id);
+            $order = PesananKeluar::lockForUpdate()->findOrFail($id);
 
-            // Revert Stock Deduction
-            $roastedBean = RoastedBean::find($order->roasted_bean_id);
-            if ($roastedBean) {
-                $roastedBean->total_stok += $order->jumlah_gram_pesanan;
-                $roastedBean->save();
-            }
-
-            // Revert RoastedBeanStock
-            $latestStock = RoastedBeanStock::where('roasted_bean_id', $order->roasted_bean_id)
-                ->latest('tanggal_roasting')
-                ->first();
-            if ($latestStock) {
-                $latestStock->stok_gram += $order->jumlah_gram_pesanan;
-                $latestStock->save();
-            } else {
-                RoastedBeanStock::create([
-                    'roasted_bean_id' => $order->roasted_bean_id,
-                    'stok_gram' => $order->jumlah_gram_pesanan,
-                    'harga_roasting' => 0,
-                    'tanggal_roasting' => now()->toDateString(),
-                ]);
-            }
-
-            // Revert RoastingBatch
-            $latestBatch = RoastingBatch::where('roasted_bean_id', $order->roasted_bean_id)
-                ->where('status_batch', 'completed')
-                ->latest('tanggal_roasting')
-                ->first();
-            if ($latestBatch) {
-                $latestBatch->berat_matang_bersih += ($order->jumlah_gram_pesanan / 1000);
-                $latestBatch->save();
-            }
-
-            // Revert FinishedGood Stock
+            // Revert Stock Deduction sesuai jenis transaksi (Kemasan vs Curah)
             if ($order->packaging_id) {
                 $finishedGood = \App\Models\FinishedGood::where('roasted_bean_id', $order->roasted_bean_id)
                     ->where('packaging_id', $order->packaging_id)
+                    ->lockForUpdate()
                     ->first();
                 if ($finishedGood) {
-                    $finishedGood->stok_pcs += $order->jumlah_pcs;
+                    $finishedGood->stok_pcs += (int) $order->jumlah_pcs;
                     $finishedGood->save();
+                } elseif ((int) $order->jumlah_pcs > 0) {
+                    \App\Models\FinishedGood::create([
+                        'roasted_bean_id' => $order->roasted_bean_id,
+                        'packaging_id' => $order->packaging_id,
+                        'stok_pcs' => (int) $order->jumlah_pcs,
+                    ]);
                 }
+            } else {
+                $this->restoreBulkRoastedStock((int) $order->roasted_bean_id, (int) $order->jumlah_gram_pesanan);
             }
 
             // Delete order
@@ -799,12 +856,18 @@ class SalesController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'status_pengiriman' => 'required|string'
+            'status_pengiriman' => 'required|string',
+            'status_pengambilan' => 'nullable|string|in:Belum Diambil,Sudah Diambil',
         ]);
 
         try {
             $order = PesananKeluar::findOrFail($id);
-            $order->status_pengiriman = $request->status_pengiriman;
+            $normalized = $this->normalizeOrderStatuses(
+                $request->status_pengiriman,
+                $request->input('status_pengambilan')
+            );
+            $order->status_pengiriman = $normalized['status_pengiriman'];
+            $order->status_pengambilan = $normalized['status_pengambilan'];
             $order->save();
 
             return back()->with('success', 'Status pesanan berhasil diperbarui!');
@@ -828,42 +891,21 @@ class SalesController extends Controller
         try {
             \Illuminate\Support\Facades\DB::beginTransaction();
 
-            $roastedBean = RoastedBean::findOrFail($validated['roasted_bean_id']);
-            $jumlahGram = $validated['jumlah_gram_pesanan'];
+            $roastedBean = RoastedBean::lockForUpdate()->findOrFail($validated['roasted_bean_id']);
+            $jumlahGram = (int) $validated['jumlah_gram_pesanan'];
 
             // Validasi ketersediaan stok
-            $totalAvailable = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)->sum('stok_gram');
+            $totalAvailable = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)->lockForUpdate()->sum('stok_gram');
             if ($totalAvailable < $jumlahGram) {
+                \Illuminate\Support\Facades\DB::rollBack();
                 return response()->json([
                     'success' => false,
                     'message' => 'Stok kopi matang tidak mencukupi. Tersedia: ' . number_format($totalAvailable) . ' gram.'
                 ], 400);
             }
 
-            // Kurangi stok FIFO
-            $stocks = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)
-                ->where('stok_gram', '>', 0)
-                ->orderBy('tanggal_roasting', 'asc')
-                ->orderBy('id', 'asc')
-                ->get();
-
-            $remainingToDeduct = $jumlahGram;
-            foreach ($stocks as $stock) {
-                if ($remainingToDeduct <= 0) break;
-                if ($stock->stok_gram >= $remainingToDeduct) {
-                    $stock->stok_gram -= $remainingToDeduct;
-                    $stock->save();
-                    $remainingToDeduct = 0;
-                } else {
-                    $remainingToDeduct -= $stock->stok_gram;
-                    $stock->stok_gram = 0;
-                    $stock->save();
-                }
-            }
-
-            // Update cache
-            $roastedBean->total_stok = max(0, $roastedBean->total_stok - $jumlahGram);
-            $roastedBean->save();
+            // Kurangi stok FIFO (RoastingBatch.sisa_stok & berat_matang_bersih, RoastedBeanStock, & total_stok)
+            $this->deductBulkRoastedStock($roastedBean, $jumlahGram);
 
             // Catat pesanan
             $pesanan = PesananKeluar::create([

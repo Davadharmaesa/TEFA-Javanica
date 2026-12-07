@@ -13,38 +13,56 @@ use Illuminate\Validation\ValidationException;
 
 class HppController extends Controller
 {
+    /**
+     * Format a RoastingBatch into the payload consumed by the HPP calculator form.
+     */
+    private function formatBatchPayload(RoastingBatch $batch, array $calculatedPackagingIds = []): array
+    {
+        $gb = $batch->greenBean;
+
+        return [
+            'id' => $batch->id,
+            'kode_batch' => $batch->kode_batch,
+            'green_bean_nama' => $gb ? $gb->nama_biji : 'Unknown',
+            'durasi_roasting' => $batch->durasi_roasting,
+            'durasi_pre_heating' => $batch->durasi_pre_heating,
+            'waktu_first_crack' => $batch->waktu_first_crack,
+            'waktu_development' => $batch->waktu_development,
+            'berat_mentah_gudang' => $batch->berat_mentah_gudang, // kg
+            'berat_matang_bersih' => $batch->berat_matang_bersih, // kg
+            'persentase_susut' => $batch->persentase_susut,
+            'harga_bahan_baku' => $batch->biaya_bahan_baku,
+            'log_pekerja_total_upah' => $batch->logPekerjas->sum('total_upah'),
+            'pekerja_list' => $batch->logPekerjas->pluck('nama_pekerja')->unique()->values()->toArray(),
+            'operator_nama' => $batch->user?->name,
+            'operator_role' => $batch->user?->role,
+            'calculated_packaging_ids' => array_values(array_map('intval', $calculatedPackagingIds)),
+        ];
+    }
+
     public function index()
     {
-        // Hanya ambil batch yang completed dan BELUM PERNAH dihitung HPP-nya
-        $batches = RoastingBatch::with(['greenBean', 'logPekerjas'])
+        // Dropdown utama tetap bersih: hanya batch completed yang belum pernah dihitung HPP
+        $batches = RoastingBatch::with(['greenBean', 'logPekerjas', 'user'])
             ->where('status_batch', 'completed')
             ->whereDoesntHave('hppCalculation')
             ->orderBy('tanggal_roasting', 'desc')
             ->get()
-            ->map(function ($batch) {
-                $gb = $batch->greenBean;
-                return [
-                    'id' => $batch->id,
-                    'kode_batch' => $batch->kode_batch,
-                    'green_bean_nama' => $gb ? $gb->nama_biji : 'Unknown',
-                    'durasi_roasting' => $batch->durasi_roasting,
-                    'durasi_pre_heating' => $batch->durasi_pre_heating,
-                    'waktu_first_crack' => $batch->waktu_first_crack,
-                    'waktu_development' => $batch->waktu_development,
-                    'berat_mentah_gudang' => $batch->berat_mentah_gudang, // kg
-                    'berat_matang_bersih' => $batch->berat_matang_bersih, // kg
-                    'persentase_susut' => $batch->persentase_susut,
-                    'harga_bahan_baku' => $batch->biaya_bahan_baku,
-                    'log_pekerja_total_upah' => $batch->logPekerjas->sum('total_upah'),
-                    'pekerja_list' => $batch->logPekerjas->pluck('nama_pekerja')->unique()->values()->toArray()
-                ];
-            });
-            
-        // Ambil riwayat kalkulasi HPP yang sudah tersimpan
-        $hppHistory = HppCalculation::with(['roastingBatch.greenBean', 'packaging'])
+            ->map(fn($batch) => $this->formatBatchPayload($batch));
+
+        $calculatedByBatch = HppCalculation::select('roasting_batch_id', 'packaging_id')
+            ->get()
+            ->groupBy('roasting_batch_id')
+            ->map(fn($rows) => $rows->pluck('packaging_id')->filter()->values()->toArray())
+            ->toArray();
+
+        $seenVariantBatches = [];
+
+        // Ambil riwayat kalkulasi HPP yang sudah tersimpan (termasuk batch_payload untuk + Kemasan Lain)
+        $hppHistory = HppCalculation::with(['roastingBatch.greenBean', 'roastingBatch.logPekerjas', 'roastingBatch.user', 'packaging'])
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function ($hpp) {
+            ->map(function ($hpp) use ($calculatedByBatch, &$seenVariantBatches) {
                 $batch = $hpp->roastingBatch;
                 $gb = $batch?->greenBean;
                 $pkg = $hpp->packaging;
@@ -57,9 +75,15 @@ class HppController extends Controller
                         ->exists();
                 }
 
+                $isFirstRowForBatch = $batch ? !isset($seenVariantBatches[$batch->id]) : false;
+                if ($batch) {
+                    $seenVariantBatches[$batch->id] = true;
+                }
+
                 return [
                     'id' => $hpp->id,
                     'roasting_batch_id' => $hpp->roasting_batch_id,
+                    'packaging_id' => $hpp->packaging_id,
                     'kode_batch' => $batch ? $batch->kode_batch : 'N/A',
                     'created_at' => $hpp->created_at ? $hpp->created_at->toIso8601String() : now()->toIso8601String(),
                     'produk_nama' => ($gb ? $gb->nama_biji : 'Kopi') . ($pkg ? ' - ' . $pkg->nama_kemasan : ''),
@@ -69,6 +93,8 @@ class HppController extends Controller
                     'hpp_per_pcs' => $hpp->hasil_kemasan_pcs > 0 ? (float) ($hpp->total_hpp / $hpp->hasil_kemasan_pcs) : 0,
                     'harga_jual_final' => (float) $hpp->harga_jual_final,
                     'has_sales' => $hasSales,
+                    'show_add_variant' => $isFirstRowForBatch,
+                    'batch_payload' => ($batch && $isFirstRowForBatch) ? $this->formatBatchPayload($batch, $calculatedByBatch[$batch->id] ?? []) : null,
                 ];
             });
 

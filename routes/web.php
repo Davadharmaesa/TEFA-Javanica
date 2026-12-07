@@ -65,6 +65,7 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             Route::delete('/roasted-bean/{id}', [\App\Http\Controllers\InventoryController::class, 'destroyRoastedBean'])->name('destroy-roasted-bean');
 
             Route::post('/packaging', [\App\Http\Controllers\InventoryController::class, 'storePackaging'])->name('store-packaging');
+            Route::post('/packaging/restock', [\App\Http\Controllers\InventoryController::class, 'restockPackaging'])->name('restock-packaging');
             Route::put('/packaging/{id}', [\App\Http\Controllers\InventoryController::class, 'updatePackaging'])->name('update-packaging');
             Route::delete('/packaging/{id}', [\App\Http\Controllers\InventoryController::class, 'destroyPackaging'])->name('destroy-packaging');
         });

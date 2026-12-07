@@ -56,7 +56,7 @@
             </h1>
             <p class="text-sm text-muted-foreground mt-1">Pantau dan kelola stok bahan baku, barang setengah jadi, dan produk siap jual.</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <!-- Add Button Dynamic based on Tab -->
             <button @click="openPackModal()" class="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 hover:scale-105" x-show="activeTab === 'produk'">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -68,6 +68,13 @@
                 Proses Kemas
             </button>
             @if(auth()->user() && in_array(strtolower(auth()->user()->role), ['pic', 'operator']))
+            <button x-show="activeTab === 'produk'" @click="openRestockPackModal()" class="bg-secondary text-secondary-foreground hover:bg-secondary/90 px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 hover:scale-105">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                Restok Kemasan
+            </button>
             <button x-show="activeTab === 'greenbean'" @click="openModal('add', activeTab)" class="bg-secondary text-secondary-foreground hover:bg-secondary/90 px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 hover:scale-105">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19" />
@@ -980,7 +987,7 @@
                 <div>
                     <label class="block text-sm font-bold text-foreground mb-1">Pilih Roasted Bean</label>
                     <select x-model="packForm.roasted_bean_id" class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all">
-                        <option value="">-- Pilih Kopi Matang --</option>
+                        <option value=""> Pilih Kopi Matang </option>
                         <template x-for="item in dataRoastedBean.filter(i => i.stok_raw > 0)" :key="item.id">
                             <option :value="item.id" x-text="item.nama + ' (Stok: ' + item.stok_raw + 'g)'"></option>
                         </template>
@@ -989,7 +996,7 @@
                 <div>
                     <label class="block text-sm font-bold text-foreground mb-1">Pilih Kemasan Pouch (Target)</label>
                     <select x-model="packForm.packaging_id" @change="onPackagingChange" class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all">
-                        <option value="">-- Pilih Jenis Kemasan --</option>
+                        <option value=""> Pilih Jenis Kemasan </option>
                         <template x-for="item in dataProduk.filter(p => p.tipe !== 'Stiker' && p.berat > 0)" :key="item.id">
                             <option :value="item.id" x-text="item.nama + ' (Stok: ' + item.stok + ' Pcs)'"></option>
                         </template>
@@ -998,7 +1005,7 @@
                 <div>
                     <label class="block text-sm font-bold text-foreground mb-1">Pilih Label / Stiker (Opsional)</label>
                     <select x-model="packForm.sticker_id" class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all">
-                        <option value="">-- Tanpa Stiker --</option>
+                        <option value=""> Tanpa Stiker </option>
                         <template x-for="item in dataProduk.filter(p => p.tipe === 'Stiker' || p.berat === 0)" :key="item.id">
                             <option :value="item.id" x-text="item.nama + ' (Stok: ' + item.stok + ' Pcs)'"></option>
                         </template>
@@ -1038,6 +1045,68 @@
         </div>
     </div>
 
+    <!-- Modal Restok Kemasan Kosong (+ Stok) -->
+    <div x-show="isRestockPackModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" style="display: none;" x-transition>
+        <div @click.away="isRestockPackModalOpen = false" class="bg-card w-full max-w-lg rounded-2xl shadow-xl border border-border/40 p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-heading font-bold text-primary flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                    Tambah Stock Kemasan
+                </h2>
+                <button @click="isRestockPackModalOpen = false" class="text-muted-foreground hover:text-foreground transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <form action="{{ route('inventory.restock-packaging') }}" method="POST">
+                @csrf
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-bold text-foreground mb-1">Pilih Jenis Kemasan / Stiker</label>
+                        <select name="packaging_id" x-model="restockPackForm.packaging_id" @change="onRestockPackagingSelect()" required class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all">
+                            <option value="" disabled selected>Pilih Kemasan dari Master Data...</option>
+                            <template x-for="item in dataProduk" :key="item.id">
+                                <option :value="item.id" x-text="item.nama + ' (' + item.tipe + ') - Sisa: ' + item.stok + ' pcs'"></option>
+                            </template>
+                        </select>
+                        <p class="text-xs text-muted-foreground mt-1 italic">*Jika jenis kemasan belum ada, daftarkan dulu di menu Master Data.</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-bold text-foreground mb-1">Jumlah Tambahan (Pcs)</label>
+                            <input type="number" min="1" max="1000000" onwheel="this.blur()" name="tambah_stok_pcs" x-model.number="restockPackForm.tambah_stok_pcs" placeholder="Contoh: 100" required class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-foreground mb-1">Total Harga Beli (Rp) <span class="text-red-500">*</span></label>
+                            <input type="text" required :value="window.formatRupiahString(restockPackForm.harga_total_pembelian)" @input="restockPackForm.harga_total_pembelian = window.parseRupiahString($event.target.value)" placeholder="Contoh: 150.000" class="w-full bg-background border border-border rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 text-foreground transition-all font-mono">
+                            <input type="hidden" name="harga_total_pembelian" :value="restockPackForm.harga_total_pembelian !== '' && restockPackForm.harga_total_pembelian !== null && restockPackForm.harga_total_pembelian !== undefined ? restockPackForm.harga_total_pembelian : ''">
+                        </div>
+                    </div>
+                    <div class="p-3 bg-muted/30 border border-border/40 rounded-xl text-xs space-y-1.5" x-show="restockPackForm.packaging_id">
+                        <div class="flex justify-between">
+                            <span class="text-muted-foreground font-bold">Stok & HPP Saat Ini:</span>
+                            <span class="font-mono font-bold text-foreground" x-text="Number(restockPackForm.stok_saat_ini || 0) + ' Pcs  Rp ' + formatRupiah(Number(restockPackForm.harga_saat_ini || 0)) + '/pcs'"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-muted-foreground font-bold">Stok Baru Setelah Ditambah:</span>
+                            <span class="font-mono font-black text-secondary" x-text="(Number(restockPackForm.stok_saat_ini || 0) + Number(restockPackForm.tambah_stok_pcs || 0)) + ' Pcs'"></span>
+                        </div>
+                        <div class="flex justify-between" x-show="restockPackForm.tambah_stok_pcs > 0 && restockPackForm.harga_total_pembelian !== '' && restockPackForm.harga_total_pembelian !== null">
+                            <span class="text-muted-foreground font-bold">HPP Rata-Rata Baru (Weighted Avg):</span>
+                            <span class="font-mono font-black text-primary" x-text="'Rp ' + formatRupiah(getWeightedAvgPreview()) + ' / Pcs'"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-8 flex justify-end gap-3">
+                    <button type="button" @click="isRestockPackModalOpen = false" class="px-5 py-2.5 rounded-xl font-bold text-muted-foreground hover:bg-muted/50 transition-colors">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 bg-[#526B42] text-white rounded-xl font-bold hover:bg-[#3f5232] shadow-md transition-all hover:scale-105">Tambah Stok</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Notification Toast -->
     <div x-show="toast.show" x-cloak
         x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 transform translate-y-8 scale-95" x-transition:enter-end="opacity-100 transform translate-y-0 scale-100"
@@ -1070,8 +1139,15 @@
     document.addEventListener('alpine:init', () => {
         Alpine.data('gudangData', () => ({
             activeTab: new URLSearchParams(window.location.search).get('tab') || 'greenbean',
-            subTabProduk: 'siapjual',
+            subTabProduk: new URLSearchParams(window.location.search).get('subtab') || 'siapjual',
             isModalOpen: false,
+            isRestockPackModalOpen: false,
+            restockPackForm: {
+                packaging_id: '',
+                tambah_stok_pcs: '',
+                harga_total_pembelian: '',
+                stok_saat_ini: 0
+            },
             isEditMode: false,
             editId: null,
             formData: {},
@@ -1194,6 +1270,33 @@
                     jumlah_stok_digunakan_gram: '',
                     ukuran_kemasan_gram: ''
                 };
+            },
+
+            openRestockPackModal() {
+                this.isRestockPackModalOpen = true;
+                this.restockPackForm = {
+                    packaging_id: '',
+                    tambah_stok_pcs: '',
+                    harga_total_pembelian: '',
+                    stok_saat_ini: 0,
+                    harga_saat_ini: 0
+                };
+            },
+
+            onRestockPackagingSelect() {
+                const selected = this.dataProduk.find(p => p.id == this.restockPackForm.packaging_id);
+                this.restockPackForm.stok_saat_ini = selected ? Number(selected.stok || 0) : 0;
+                this.restockPackForm.harga_saat_ini = selected ? Number(selected.hpp || 0) : 0;
+            },
+
+            getWeightedAvgPreview() {
+                const stokLama = Number(this.restockPackForm.stok_saat_ini || 0);
+                const hargaLama = Number(this.restockPackForm.harga_saat_ini || 0);
+                const tambahan = Number(this.restockPackForm.tambah_stok_pcs || 0);
+                const totalBeliBaru = Number(this.restockPackForm.harga_total_pembelian || 0);
+                const totalStok = stokLama + tambahan;
+                if (totalStok <= 0) return 0;
+                return Math.round(((stokLama * hargaLama) + totalBeliBaru) / totalStok);
             },
 
             onPackagingChange() {

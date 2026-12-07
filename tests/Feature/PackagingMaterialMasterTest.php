@@ -376,4 +376,130 @@ class PackagingMaterialMasterTest extends TestCase
             $this->assertTrue(in_array($response->status(), [200, 400]));
         }
     }
+
+    public function test_operator_can_restock_existing_packaging_from_inventory(): void
+    {
+        $operator = User::factory()->create(['role' => 'Operator']);
+
+        $packaging = Packaging::create([
+            'tipe' => 'Pouch Alumunium',
+            'nama_kemasan' => 'Pouch Restok 200g',
+            'kapasitas_gram' => 200,
+            'satuan' => 'pcs',
+            'stok_pcs' => 25,
+            'harga_satuan' => 1500,
+        ]);
+
+        $response = $this->actingAs($operator)->post('/inventory/packaging/restock', [
+            'packaging_id' => $packaging->id,
+            'tambah_stok_pcs' => 100,
+            'harga_total_pembelian' => 180000,
+        ]);
+
+        $response->assertRedirect(route('inventory.index', ['tab' => 'produk', 'subtab' => 'kemasankosong']));
+
+        $packaging->refresh();
+        $this->assertEquals(125, $packaging->stok_pcs);
+        $this->assertEquals(1740, $packaging->harga_satuan);
+    }
+
+    public function test_pic_can_create_and_edit_master_packaging_without_harga_satuan_preserving_inventory(): void
+    {
+        $pic = User::factory()->create(['role' => 'PIC']);
+        $operator = User::factory()->create(['role' => 'Operator']);
+
+        $createResponse = $this->actingAs($pic)->postJson('/internal-api/master/packagings', [
+            'tipe' => 'Pouch Alumunium',
+            'nama_kemasan' => 'Pouch Katalog Baru 100g',
+            'kapasitas_gram' => 100,
+            'satuan' => 'pcs',
+        ]);
+
+        $createResponse->assertStatus(200);
+        $packagingId = $createResponse->json('data.id');
+
+        $this->assertDatabaseHas('packagings', [
+            'id' => $packagingId,
+            'nama_kemasan' => 'Pouch Katalog Baru 100g',
+            'stok_pcs' => 0,
+            'harga_satuan' => 0,
+        ]);
+
+        // Simulate restock in Gudang updating stock & weighted average price
+        $this->actingAs($operator)->post('/inventory/packaging/restock', [
+            'packaging_id' => $packagingId,
+            'tambah_stok_pcs' => 20,
+            'harga_total_pembelian' => 30000,
+        ])->assertRedirect();
+
+        // Updating catalog metadata from Master UI without harga_satuan/stok_pcs preserves Gudang values
+        $this->actingAs($pic)->putJson("/internal-api/master/packagings/{$packagingId}", [
+            'tipe' => 'Pouch Alumunium',
+            'nama_kemasan' => 'Pouch Katalog Baru 100g Revisi',
+            'kapasitas_gram' => 100,
+            'satuan' => 'pcs',
+        ])->assertStatus(200);
+
+        $this->assertDatabaseHas('packagings', [
+            'id' => $packagingId,
+            'nama_kemasan' => 'Pouch Katalog Baru 100g Revisi',
+            'stok_pcs' => 20,
+            'harga_satuan' => 1500,
+        ]);
+    }
+
+    public function test_restock_packaging_uses_weighted_average_when_price_changes(): void
+    {
+        $operator = User::factory()->create(['role' => 'Operator']);
+
+        $packaging = Packaging::create([
+            'tipe' => 'Pouch Alumunium',
+            'nama_kemasan' => 'Pouch Weighted Avg 250g',
+            'kapasitas_gram' => 250,
+            'satuan' => 'pcs',
+            'stok_pcs' => 10,
+            'harga_satuan' => 1000,
+        ]);
+
+        // Restock 10 pcs at new price Rp 1.500/pcs (total Rp 15.000)
+        // Weighted average = ((10 * 1000) + 15000) / (10 + 10) = 25000 / 20 = 1250
+        $response = $this->actingAs($operator)->post('/inventory/packaging/restock', [
+            'packaging_id' => $packaging->id,
+            'tambah_stok_pcs' => 10,
+            'harga_total_pembelian' => 15000,
+        ]);
+
+        $response->assertRedirect(route('inventory.index', ['tab' => 'produk', 'subtab' => 'kemasankosong']));
+
+        $packaging->refresh();
+        $this->assertEquals(20, $packaging->stok_pcs);
+        $this->assertEquals(1250, $packaging->harga_satuan);
+        $this->assertEquals(15000, $packaging->harga_total_pembelian);
+        $this->assertEquals(10, $packaging->jumlah_qty_pembelian);
+    }
+
+    public function test_restock_packaging_requires_harga_total_pembelian(): void
+    {
+        $operator = User::factory()->create(['role' => 'Operator']);
+
+        $packaging = Packaging::create([
+            'tipe' => 'Stiker',
+            'nama_kemasan' => 'Stiker Wajib Total',
+            'kapasitas_gram' => 0,
+            'satuan' => 'pcs',
+            'stok_pcs' => 5,
+            'harga_satuan' => 500,
+        ]);
+
+        $response = $this->actingAs($operator)->post('/inventory/packaging/restock', [
+            'packaging_id' => $packaging->id,
+            'tambah_stok_pcs' => 50,
+        ]);
+
+        $response->assertSessionHasErrors('harga_total_pembelian');
+
+        $packaging->refresh();
+        $this->assertEquals(5, $packaging->stok_pcs);
+        $this->assertEquals(500, $packaging->harga_satuan);
+    }
 }

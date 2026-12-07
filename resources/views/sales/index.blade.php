@@ -135,24 +135,8 @@
                                 @endif
                             </td>
                             <td class="p-4 text-center pr-6 whitespace-nowrap">
-                                <div class="flex justify-center gap-1">
-                                    @if(($order['remaining_amount'] ?? 0) > 0)
-                                        <button type="button" @click="openPayment({ id: {{ $order['raw_id'] }}, customer: @js($order['customer_name']), total: {{ $order['total_price'] }}, paid: {{ $order['paid_amount'] ?? 0 }}, remaining: {{ $order['remaining_amount'] ?? 0 }}, deadline: @js(($order['payment_deadline'] ?? null)?->format('Y-m-d')) })" class="p-1.5 text-[#526B42] hover:text-[#3d5130] hover:bg-[#526B42]/10 rounded-md transition-colors" title="Tambah Pembayaran">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-                                        </button>
-                                    @endif
-                                    @if(strtolower($order['payment_status']) !== 'lunas' || (Auth::check() && Auth::user()->role === 'PIC'))
-                                        <a href="{{ route('sales.edit', $order['raw_id']) }}" class="p-1.5 text-[#8A6B4E] hover:text-[#526B42] hover:bg-[#526B42]/10 rounded-md transition-colors" title="Edit Pesanan">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                        </a>
-                                    @endif
-                                    <form action="{{ route('sales.destroy', $order['raw_id']) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan pesanan ini?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1.5 text-[#8B3A3A] hover:text-red-600 hover:bg-red-600/10 rounded-md transition-colors" title="Hapus Pesanan">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                                        </button>
-                                    </form>
+                                <div class="flex justify-center items-center gap-1.5">
+                                    @include('sales._order_actions', ['order' => $order, 'isMobile' => false])
                                 </div>
                             </td>
                         </tr>
@@ -226,25 +210,8 @@
                         @endif
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-1">
-                        @if(($order['remaining_amount'] ?? 0) > 0)
-                            <button type="button" @click="openPayment({ id: {{ $order['raw_id'] }}, customer: @js($order['customer_name']), total: {{ $order['total_price'] }}, paid: {{ $order['paid_amount'] ?? 0 }}, remaining: {{ $order['remaining_amount'] ?? 0 }}, deadline: @js(($order['payment_deadline'] ?? null)?->format('Y-m-d')) })" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#526B42] bg-[#526B42]/5 hover:bg-[#526B42]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-                                Bayar
-                            </button>
-                        @endif
-                        <a href="{{ route('sales.edit', $order['raw_id']) }}" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8A6B4E] bg-[#8A6B4E]/5 hover:bg-[#8A6B4E]/10 rounded-lg transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                            Edit
-                        </a>
-                        <form action="{{ route('sales.destroy', $order['raw_id']) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan pesanan ini?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8B3A3A] bg-[#8B3A3A]/5 hover:bg-[#8B3A3A]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                Batal
-                            </button>
-                        </form>
+                    <div class="flex flex-wrap justify-end items-center gap-2 pt-1">
+                        @include('sales._order_actions', ['order' => $order, 'isMobile' => true])
                     </div>
                 </div>
             @empty
@@ -348,24 +315,8 @@
                                 @endif
                             </td>
                             <td class="p-4 text-center pr-6 whitespace-nowrap">
-                                <div class="flex justify-center gap-1">
-                                    @if(($order['remaining_amount'] ?? 0) > 0)
-                                        <button type="button" @click="openPayment({ id: {{ $order['raw_id'] }}, customer: @js($order['customer_name']), total: {{ $order['total_price'] }}, paid: {{ $order['paid_amount'] ?? 0 }}, remaining: {{ $order['remaining_amount'] ?? 0 }}, deadline: @js(($order['payment_deadline'] ?? null)?->format('Y-m-d')) })" class="p-1.5 text-[#526B42] hover:text-[#3d5130] hover:bg-[#526B42]/10 rounded-md transition-colors" title="Tambah Pembayaran">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-                                        </button>
-                                    @endif
-                                    @if(strtolower($order['payment_status']) !== 'lunas' || (Auth::check() && Auth::user()->role === 'PIC'))
-                                        <a href="{{ route('sales.edit', $order['raw_id']) }}" class="p-1.5 text-[#8A6B4E] hover:text-[#526B42] hover:bg-[#526B42]/10 rounded-md transition-colors" title="Edit Pesanan">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                        </a>
-                                    @endif
-                                    <form action="{{ route('sales.destroy', $order['raw_id']) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan pesanan ini?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1.5 text-[#8B3A3A] hover:text-red-600 hover:bg-red-600/10 rounded-md transition-colors" title="Hapus Pesanan">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                                        </button>
-                                    </form>
+                                <div class="flex justify-center items-center gap-1.5">
+                                    @include('sales._order_actions', ['order' => $order, 'isMobile' => false])
                                 </div>
                             </td>
                         </tr>
@@ -427,29 +378,20 @@
                                 <span class="inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-[9px] font-black uppercase text-red-600">{{ $order['payment_status'] }}</span>
                             @endif
                         </div>
+                        @if(isset($order['pickup_status']))
+                        <div>
+                            <span class="text-[10px] text-muted-foreground block">Status Pengambilan</span>
+                            @if($order['pickup_status'] == 'Belum Diambil')
+                                <span class="inline-flex rounded-full bg-red-500/10 px-2 py-0.5 text-[9px] font-black uppercase text-red-600">Belum Diambil</span>
+                            @else
+                                <span class="inline-flex rounded-full bg-green-500/10 px-2 py-0.5 text-[9px] font-black uppercase text-green-600">Sudah Diambil</span>
+                            @endif
+                        </div>
+                        @endif
                     </div>
 
-                    <div class="flex justify-end gap-2 pt-1">
-                        @if(($order['remaining_amount'] ?? 0) > 0)
-                            <button type="button" @click="openPayment({ id: {{ $order['raw_id'] }}, customer: @js($order['customer_name']), total: {{ $order['total_price'] }}, paid: {{ $order['paid_amount'] ?? 0 }}, remaining: {{ $order['remaining_amount'] ?? 0 }}, deadline: @js(($order['payment_deadline'] ?? null)?->format('Y-m-d')) })" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#526B42] bg-[#526B42]/5 hover:bg-[#526B42]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-                                Bayar
-                            </button>
-                        @endif
-                        @if(strtolower($order['payment_status']) !== 'lunas' || (Auth::check() && Auth::user()->role === 'PIC'))
-                            <a href="{{ route('sales.edit', $order['raw_id']) }}" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8A6B4E] bg-[#8A6B4E]/5 hover:bg-[#8A6B4E]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                Edit
-                            </a>
-                        @endif
-                        <form action="{{ route('sales.destroy', $order['raw_id']) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan pesanan ini?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8B3A3A] bg-[#8B3A3A]/5 hover:bg-[#8B3A3A]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                Batal
-                            </button>
-                        </form>
+                    <div class="flex flex-wrap justify-end items-center gap-2 pt-1">
+                        @include('sales._order_actions', ['order' => $order, 'isMobile' => true])
                     </div>
                 </div>
             @empty

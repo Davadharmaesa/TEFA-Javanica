@@ -56,7 +56,7 @@
                 Detail Produk & Pelanggan
             </h3>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                 <!-- Nama Pelanggan -->
                 <div class="space-y-1.5 md:col-span-2">
                     <label for="customer_name" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Nama Pelanggan</label>
@@ -85,11 +85,14 @@
 
                 <!-- Dropdown Produk Jadi (Finished Goods) -->
                 <div class="space-y-1.5">
-                    <label for="finished_good_id" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Produk Jadi (Kopi & Kemasan)</label>
-                    <select id="finished_good_id" name="finished_good_id" required x-model="selectedGoodId" @change="updateSelectedGood()" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                    <div class="flex justify-between items-center min-h-[20px]">
+                        <label for="finished_good_id" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Produk Jadi (Kopi & Kemasan)</label>
+                    </div>
+                    <select id="finished_good_id" name="finished_good_id" required x-model="selectedGoodId" @change="updateSelectedGood()" class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
                         <option value="" disabled>-- Pilih Produk Jadi --</option>
                         @foreach($finishedGoods as $good)
-                            <option value="{{ $good['roasted_bean_id'] }}-{{ $good['berat_gram'] }}">
+                            @php($fgKey = $good['roasted_bean_id'] . '-' . $good['berat_gram'] . '-' . ($good['packaging_id'] ?? ''))
+                            <option value="{{ $fgKey }}">
                                 {{ $good['nama'] }} (Stok: {{ $good['stok_pcs'] }} Pcs{{ $good['stok_pcs'] <= 0 ? ' - HABIS' : '' }})
                             </option>
                         @endforeach
@@ -98,10 +101,10 @@
                 
                 <!-- QTY Pcs -->
                 <div class="space-y-1.5">
-                    <div class="flex justify-between items-center">
+                    <div class="flex justify-between items-center min-h-[20px] gap-2">
                         <label for="jumlah_pcs" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Jumlah Pesanan (Pcs)</label>
                         <template x-if="selectedGood">
-                            <span class="text-xs font-bold" :class="selectedGood.stok_pcs > 0 ? 'text-[#526B42]' : 'text-red-500 font-black'">
+                            <span class="text-xs font-bold whitespace-nowrap" :class="selectedGood.stok_pcs > 0 ? 'text-[#526B42]' : 'text-red-500 font-black'">
                                 Stok Tersedia: <span x-text="selectedGood.stok_pcs"></span> Pcs
                             </span>
                         </template>
@@ -111,7 +114,7 @@
                            @input="quantityPcs = parseInt($event.target.value.replace(/[^0-9]/g, ''), 10) || null; calculatePrices()" 
                            @wheel.prevent placeholder="Contoh: 12" 
                            :class="isStockInsufficient ? 'border-red-500 focus:ring-red-500/50 bg-red-500/5' : 'border-border/60 focus:ring-primary/50'"
-                           class="w-full bg-background border rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:border-primary transition-all">
+                           class="w-full h-12 bg-background border rounded-xl px-4 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:border-primary transition-all">
 
                     <!-- Peringatan Visual Jika Stok Kosong (0 Pcs) -->
                     <template x-if="selectedGood && selectedGood.stok_pcs <= 0">
@@ -149,29 +152,35 @@
                 </div>
             </template>
 
-            <!-- Status Pengiriman, Status Pengambilan, & Target Selesai -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Status Pesanan, Status Pengambilan, & Target Selesai -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                 <div class="space-y-1.5">
-                    <label for="status_pengiriman" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengiriman</label>
-                    <select name="status_pengiriman" id="status_pengiriman" required class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
-                        <option value="Menunggu Konfirmasi" {{ old('status_pengiriman', $order->status_pengiriman) === 'Menunggu Konfirmasi' ? 'selected' : '' }}>Menunggu Konfirmasi</option>
-                        <option value="Diproses" {{ old('status_pengiriman', $order->status_pengiriman) === 'Diproses' ? 'selected' : '' }}>Diproses</option>
-                        <option value="Siap Diambil" {{ old('status_pengiriman', $order->status_pengiriman) === 'Siap Diambil' ? 'selected' : '' }}>Siap Diambil</option>
-                        <option value="Selesai" {{ old('status_pengiriman', $order->status_pengiriman) === 'Selesai' ? 'selected' : '' }}>Selesai</option>
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="status_pengiriman" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pesanan</label>
+                    </div>
+                    <select name="status_pengiriman" id="status_pengiriman" x-model="statusPesanan" @change="onStatusPesananChange()" required class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                        <option value="Menunggu Konfirmasi">Menunggu Konfirmasi</option>
+                        <option value="Diproses">Diproses</option>
+                        <option value="Siap Diambil">Siap Diambil</option>
+                        <option value="Selesai">Selesai</option>
                     </select>
                 </div>
 
                 <div class="space-y-1.5">
-                    <label for="status_pengambilan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengambilan</label>
-                    <select name="status_pengambilan" id="status_pengambilan" required class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
-                        <option value="Belum Diambil" {{ old('status_pengambilan', $order->status_pengambilan) === 'Belum Diambil' ? 'selected' : '' }}>Belum Diambil</option>
-                        <option value="Sudah Diambil" {{ old('status_pengambilan', $order->status_pengambilan) === 'Sudah Diambil' ? 'selected' : '' }}>Sudah Diambil</option>
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="status_pengambilan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengambilan</label>
+                    </div>
+                    <select name="status_pengambilan" id="status_pengambilan" x-model="statusPengambilan" @change="onStatusPengambilanChange()" required class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                        <option value="Belum Diambil">Belum Diambil</option>
+                        <option value="Sudah Diambil">Sudah Diambil</option>
                     </select>
                 </div>
                 
                 <div class="space-y-1.5">
-                    <label for="tanggal_pesanan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Target Selesai / Pengambilan</label>
-                    <input type="date" name="tanggal_pesanan" id="tanggal_pesanan" min="{{ now()->toDateString() }}" required value="{{ old('tanggal_pesanan', $order->tanggal_pesanan ? $order->tanggal_pesanan->toDateString() : '') }}" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="tanggal_pesanan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Target Selesai / Pengambilan</label>
+                    </div>
+                    <input type="date" name="tanggal_pesanan" id="tanggal_pesanan" min="{{ now()->toDateString() }}" required value="{{ old('tanggal_pesanan', $order->tanggal_pesanan ? $order->tanggal_pesanan->toDateString() : '') }}" class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
                 </div>
             </div>
         </div>
@@ -200,13 +209,62 @@
 
                 <!-- Total Harga Jual (harga_jual_pesanan) -->
                 <div class="space-y-1.5">
-                    <label for="harga_jual_pesanan_display" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total Harga Transaksi (Rp)</label>
-                    <input type="text" id="harga_jual_pesanan_display" required readonly
-                           :value="window.formatRupiahString(totalPrice)" 
-                           placeholder="0" 
-                           :class="isSellingBelowHpp ? 'border-red-500 text-red-600 focus:border-red-500 focus:ring-red-500/50' : 'border-border text-primary focus:border-primary focus:ring-primary/50'"
-                           class="w-full bg-muted border-2 rounded-xl px-4 py-3.5 text-2xl font-mono font-black focus:outline-none focus:ring-2 transition-all cursor-not-allowed">
+                    <div class="flex justify-between items-center">
+                        <label for="harga_jual_pesanan_display" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Total Harga Transaksi (Rp)</label>
+                        <template x-if="isCustomPrice">
+                            <button type="button" @click="resetToStandardPrice()" class="text-xs font-bold text-amber-600 hover:text-amber-700 underline flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                                Reset ke Standar
+                            </button>
+                        </template>
+                    </div>
+                    @if(auth()->check() && auth()->user()->role === 'PIC')
+                        <div x-show="selectedGood && quantityPcs > 0" class="mb-2 p-2.5 bg-muted/30 border border-border/50 rounded-xl space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="discount_percent" class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Diskon PIC (%)</label>
+                                <div class="flex items-center gap-1">
+                                    <template x-for="preset in [5, 10, 15, 20]" :key="preset">
+                                        <button type="button"
+                                                @click="discountPercent = preset; applyDiscountPercent()"
+                                                :class="Number(discountPercent) === preset ? 'bg-primary text-primary-foreground border-primary' : 'bg-background text-muted-foreground border-border/60 hover:border-primary/50 hover:text-primary'"
+                                                class="px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition-colors"
+                                                x-text="preset + '%'"></button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="discount_percent" min="0" max="100" step="0.5" onwheel="this.blur()"
+                                       x-model="discountPercent"
+                                       @input="applyDiscountPercent()"
+                                       placeholder="0"
+                                       class="w-full bg-background border border-border/60 rounded-lg px-3 py-2 pr-8 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">%</span>
+                            </div>
+                        </div>
+                        <input type="text" id="harga_jual_pesanan_display" required 
+                               :value="window.formatRupiahString(totalPrice)" 
+                               @input="totalPrice = window.parseRupiahString($event.target.value); discountPercent = ''; isCustomPrice = true" 
+                               placeholder="0" 
+                               :class="isSellingBelowHpp ? 'border-red-500 text-red-600 focus:border-red-500 focus:ring-red-500/50' : 'border-border text-primary focus:border-primary focus:ring-primary/50'"
+                               class="w-full bg-background border-2 rounded-xl px-4 py-3.5 text-2xl font-mono font-black focus:outline-none focus:ring-2 transition-all">
+                    @else
+                        <input type="text" id="harga_jual_pesanan_display" required readonly
+                               :value="window.formatRupiahString(totalPrice)" 
+                               placeholder="0" 
+                               class="w-full bg-muted/40 border-2 border-border/50 rounded-xl px-4 py-3.5 text-2xl font-mono font-black text-muted-foreground focus:outline-none cursor-not-allowed"
+                               title="Harga paten, tidak dapat diubah oleh Kasir">
+                    @endif
                     <input type="hidden" name="harga_jual_pesanan" :value="totalPrice || 0">
+                    <input type="hidden" name="is_custom_price" :value="isCustomPrice ? 1 : 0">
+
+                    <template x-if="isCustomPrice && standardTotal > 0 && Number(totalPrice) !== standardTotal">
+                        <p class="text-[11px] font-semibold text-muted-foreground mt-1">
+                            Harga Standar: <span class="font-mono font-bold text-foreground" x-text="'Rp ' + standardTotal.toLocaleString('id-ID')"></span>
+                            <template x-if="Number(totalPrice) < standardTotal">
+                                <span class="text-amber-600 font-bold" x-text="' • Potongan Rp ' + (standardTotal - Number(totalPrice)).toLocaleString('id-ID') + ' (' + ((standardTotal - Number(totalPrice)) / standardTotal * 100).toFixed(1).replace(/\.0$/, '') + '%)'"></span>
+                            </template>
+                        </p>
+                    </template>
                     
                     <template x-if="isSellingBelowHpp">
                         <p class="text-xs font-bold text-red-500 mt-1 flex items-center gap-1.5 bg-red-500/10 p-2 rounded-lg">
@@ -266,17 +324,43 @@
     document.addEventListener('alpine:init', () => {
         Alpine.data('preOrderForm', () => ({
             finishedGoods: @json($finishedGoods),
-            selectedGoodId: '{{ old('finished_good_id', $order->roasted_bean_id . '-' . ($order->packaging ? $order->packaging->kapasitas_gram : '')) }}',
+            selectedGoodId: '{{ old('finished_good_id', $order->roasted_bean_id . '-' . ($order->packaging ? $order->packaging->kapasitas_gram . '-' . $order->packaging_id : '')) }}',
             selectedGood: null,
             quantityPcs: {{ old('jumlah_pcs', $order->jumlah_pcs) !== null ? old('jumlah_pcs', $order->jumlah_pcs) : 'null' }},
             totalPrice: {{ old('harga_jual_pesanan', $order->harga_jual_pesanan) !== null ? old('harga_jual_pesanan', $order->harga_jual_pesanan) : 'null' }},
+            discountPercent: '',
+            isCustomPrice: false,
             timeObj: new Date(),
             paymentMethod: '{{ old('metode_pembayaran', $order->metode_pembayaran === 'dp' ? 'belum_bayar' : $order->metode_pembayaran) }}',
             nominalDp: {{ old('nominal_dp', $order->nominal_dp ?? 0) }},
             tipePesanan: '{{ old('tipe_pesanan', $order->tipe_pesanan) }}',
+            statusPesanan: '{{ old('status_pengiriman', $order->status_pengiriman ?? 'Menunggu Konfirmasi') }}',
+            statusPengambilan: '{{ old('status_pengambilan', $order->status_pengambilan ?? 'Belum Diambil') }}',
+
+            onStatusPesananChange() {
+                this.statusPengambilan = (this.statusPesanan === 'Selesai') ? 'Sudah Diambil' : 'Belum Diambil';
+            },
+            onStatusPengambilanChange() {
+                if (this.statusPengambilan === 'Sudah Diambil') {
+                    this.statusPesanan = 'Selesai';
+                } else if (this.statusPesanan === 'Selesai') {
+                    this.statusPesanan = 'Siap Diambil';
+                }
+            },
 
             init() {
-                this.updateSelectedGood();
+                if (this.selectedGoodId) {
+                    const [beanId, berat, packId] = this.selectedGoodId.split('-');
+                    this.selectedGood = this.finishedGoods.find(g => g.roasted_bean_id == beanId && g.berat_gram == berat && (!packId || g.packaging_id == packId));
+                    const stdTotal = (Number(this.quantityPcs) || 0) * (Number(this.selectedGood?.harga_jual_per_pcs) || 0);
+                    if (this.totalPrice !== null && stdTotal > 0 && Number(this.totalPrice) !== stdTotal) {
+                        this.isCustomPrice = true;
+                        if (Number(this.totalPrice) < stdTotal) {
+                            this.discountPercent = Number(((stdTotal - Number(this.totalPrice)) / stdTotal * 100).toFixed(1));
+                        }
+                    }
+                }
+                this.calculatePrices();
                 setInterval(() => { this.timeObj = new Date(); }, 1000);
             },
 
@@ -373,22 +457,59 @@
 
             updateSelectedGood() {
                 if (this.selectedGoodId) {
-                    const [beanId, berat] = this.selectedGoodId.split('-');
-                    this.selectedGood = this.finishedGoods.find(g => g.roasted_bean_id == beanId && g.berat_gram == berat);
+                    const [beanId, berat, packId] = this.selectedGoodId.split('-');
+                    this.selectedGood = this.finishedGoods.find(g => g.roasted_bean_id == beanId && g.berat_gram == berat && (!packId || g.packaging_id == packId));
                 } else {
                     this.selectedGood = null;
                 }
+                this.discountPercent = '';
+                this.isCustomPrice = false;
+                this.calculatePrices();
+            },
+
+            get standardTotal() {
+                const quantity = Number(this.quantityPcs) || 0;
+                const recommendedPrice = Number(this.selectedGood?.harga_jual_per_pcs) || 0;
+                return (this.selectedGood && quantity > 0) ? quantity * recommendedPrice : 0;
+            },
+
+            applyDiscountPercent() {
+                const std = this.standardTotal;
+                const raw = String(this.discountPercent ?? '').trim();
+                if (raw === '' || Number(raw) <= 0) {
+                    this.discountPercent = raw === '' ? '' : 0;
+                    this.isCustomPrice = false;
+                    this.calculatePrices();
+                    return;
+                }
+                const pct = Math.min(100, Math.max(0, Number(raw) || 0));
+                if (pct !== Number(raw)) {
+                    this.discountPercent = pct;
+                }
+                if (std > 0) {
+                    this.totalPrice = Math.round(std * (1 - pct / 100));
+                    this.isCustomPrice = true;
+                }
+            },
+
+            resetToStandardPrice() {
+                this.discountPercent = '';
+                this.isCustomPrice = false;
                 this.calculatePrices();
             },
 
             calculatePrices() {
-                const quantity = Number(this.quantityPcs) || 0;
-                const recommendedPrice = Number(this.selectedGood?.harga_jual_per_pcs) || 0;
-                if (this.selectedGood && quantity > 0) {
-                    this.totalPrice = quantity * recommendedPrice;
-                } else {
-                    this.totalPrice = null;
+                const std = this.standardTotal;
+                if (Number(this.discountPercent) > 0 && std > 0) {
+                    const pct = Math.min(100, Math.max(0, Number(this.discountPercent)));
+                    this.totalPrice = Math.round(std * (1 - pct / 100));
+                    this.isCustomPrice = true;
+                    return;
                 }
+                if (this.isCustomPrice) {
+                    return;
+                }
+                this.totalPrice = std > 0 ? std : null;
             }
         }));
     });

@@ -661,6 +661,71 @@ class HppCalculationTest extends TestCase
         ]);
     }
 
+    public function test_same_batch_can_calculate_hpp_for_different_packagings_and_exposes_variant_payload(): void
+    {
+        $setup = $this->createStandardHppSetup();
+        $secondPouch = $this->createHppPackaging('Pouch Hitam 200g', 200, 2500);
+
+        $previewA = $this->actingAs($setup['pic'])->postJson('/internal-api/hpp-calculator/preview', [
+            'batch' => json_encode(['id' => $setup['batch']->id]),
+            'hasil_kemasan_pcs' => 40,
+            'pouch_id' => $setup['pouch']->id,
+        ])->json();
+
+        $this->actingAs($setup['pic'])->post('/hpp-calculator/store', [
+            'roasting_batch_id' => $setup['batch']->id,
+            'packaging_id' => $setup['pouch']->id,
+            'hasil_kemasan_pcs' => 40,
+            'biaya_bahan_baku' => $previewA['biaya_bahan_baku'],
+            'biaya_listrik' => $previewA['biaya_listrik'],
+            'biaya_penyusutan' => $previewA['biaya_penyusutan'],
+            'biaya_gaji' => $previewA['biaya_gaji'],
+            'biaya_kemasan' => $previewA['biaya_kemasan'],
+            'total_hpp' => $previewA['total_hpp'],
+            'harga_jual_final' => 45000,
+        ])->assertRedirect(route('hpp.index'));
+
+        // Main dropdown stays clean, while hppHistory carries batch_payload with calculated_packaging_ids
+        $res = $this->actingAs($setup['pic'])->get('/hpp-calculator');
+        $res->assertStatus(200);
+        $this->assertCount(0, $res->viewData('batches'));
+        $history = collect($res->viewData('hppHistory'));
+        $first = $history->first();
+        $this->assertEquals($setup['pouch']->nama_kemasan, $first['kemasan_nama']);
+        $this->assertEquals([$setup['pouch']->id], $first['batch_payload']['calculated_packaging_ids']);
+
+        // Store HPP for the SAME batch with a DIFFERENT packaging
+        $previewB = $this->actingAs($setup['pic'])->postJson('/internal-api/hpp-calculator/preview', [
+            'batch' => json_encode(['id' => $setup['batch']->id]),
+            'hasil_kemasan_pcs' => 20,
+            'pouch_id' => $secondPouch->id,
+        ])->json();
+
+        $this->actingAs($setup['pic'])->post('/hpp-calculator/store', [
+            'roasting_batch_id' => $setup['batch']->id,
+            'packaging_id' => $secondPouch->id,
+            'hasil_kemasan_pcs' => 20,
+            'biaya_bahan_baku' => $previewB['biaya_bahan_baku'],
+            'biaya_listrik' => $previewB['biaya_listrik'],
+            'biaya_penyusutan' => $previewB['biaya_penyusutan'],
+            'biaya_gaji' => $previewB['biaya_gaji'],
+            'biaya_kemasan' => $previewB['biaya_kemasan'],
+            'total_hpp' => $previewB['total_hpp'],
+            'harga_jual_final' => 60000,
+        ])->assertRedirect(route('hpp.index'));
+
+        $this->assertDatabaseHas('hpp_calculations', [
+            'roasting_batch_id' => $setup['batch']->id,
+            'packaging_id' => $setup['pouch']->id,
+            'harga_jual_final' => 45000,
+        ]);
+        $this->assertDatabaseHas('hpp_calculations', [
+            'roasting_batch_id' => $setup['batch']->id,
+            'packaging_id' => $secondPouch->id,
+            'harga_jual_final' => 60000,
+        ]);
+    }
+
     private function createHppPackaging(string $name, int $capacity, int $price): Packaging
     {
         return Packaging::create([

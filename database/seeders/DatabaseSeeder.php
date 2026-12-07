@@ -143,6 +143,7 @@ class DatabaseSeeder extends Seeder
         if ($batch) {
             \App\Models\HppCalculation::create([
                 'roasting_batch_id' => $batch->id,
+                'packaging_id' => $packaging?->id,
                 'biaya_bahan_baku' => 1200000,
                 'biaya_listrik' => 1500,
                 'biaya_penyusutan' => 2000,
@@ -150,6 +151,15 @@ class DatabaseSeeder extends Seeder
                 'biaya_kemasan' => 82000, // 82 pcs * 1000
                 'hasil_kemasan_pcs' => 82,
                 'total_hpp' => 1300500,
+                'harga_jual_final' => 25000,
+            ]);
+        }
+
+        if ($roastedBean && $packaging) {
+            \App\Models\FinishedGood::create([
+                'roasted_bean_id' => $roastedBean->id,
+                'packaging_id' => $packaging->id,
+                'stok_pcs' => 50,
             ]);
         }
 

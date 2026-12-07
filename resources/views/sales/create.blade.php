@@ -55,7 +55,7 @@
                 Detail Produk & Pelanggan
             </h3>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                 <!-- Nama Pelanggan -->
                 <div class="space-y-1.5 md:col-span-2">
                     <label for="customer_name" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Nama Pelanggan</label>
@@ -82,13 +82,26 @@
                     </div>
                 </div>
 
+                @if($finishedGoods->isEmpty())
+                <div class="md:col-span-2 p-4 bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 rounded-xl text-xs font-bold flex items-start gap-2.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <div>
+                        <p class="uppercase tracking-wider font-black">Belum Ada Produk Siap Jual</p>
+                        <p class="font-medium mt-0.5 leading-relaxed">Produk baru dapat dijual setelah proses pengemasan selesai dan <strong>PIC menetapkan Harga Jual Final di menu Kalkulator HPP</strong>.</p>
+                    </div>
+                </div>
+                @endif
+
                 <!-- Dropdown Produk Jadi (Finished Goods) -->
                 <div class="space-y-1.5">
-                    <label for="finished_good_id" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Produk Jadi (Kopi & Kemasan)</label>
-                    <select id="finished_good_id" name="finished_good_id" required x-model="selectedGoodId" @change="updateSelectedGood" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
-                        <option value="" disabled selected>-- Pilih Produk Jadi --</option>
+                    <div class="flex justify-between items-center min-h-[20px]">
+                        <label for="finished_good_id" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Produk Jadi (Kopi & Kemasan)</label>
+                    </div>
+                    <select id="finished_good_id" name="finished_good_id" required x-model="selectedGoodId" @change="updateSelectedGood" class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                        <option value="" disabled selected> Pilih Produk Jadi ...</option>
                         @foreach($finishedGoods as $good)
-                            <option value="{{ $good['roasted_bean_id'] }}-{{ $good['berat_gram'] }}" {{ old('finished_good_id') == ($good['roasted_bean_id'].'-'.$good['berat_gram']) ? 'selected' : '' }}>
+                            @php($fgKey = $good['roasted_bean_id'] . '-' . $good['berat_gram'] . '-' . ($good['packaging_id'] ?? ''))
+                            <option value="{{ $fgKey }}" {{ old('finished_good_id') == $fgKey ? 'selected' : '' }}>
                                 {{ $good['nama'] }} (Stok: {{ $good['stok_pcs'] }} Pcs{{ $good['stok_pcs'] <= 0 ? ' - HABIS' : '' }})
                             </option>
                         @endforeach
@@ -97,10 +110,10 @@
                 
                 <!-- QTY Pcs -->
                 <div class="space-y-1.5">
-                    <div class="flex justify-between items-center">
+                    <div class="flex justify-between items-center min-h-[20px] gap-2">
                         <label for="jumlah_pcs" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Jumlah Pesanan (Pcs)</label>
                         <template x-if="selectedGood">
-                            <span class="text-xs font-bold" :class="selectedGood.stok_pcs > 0 ? 'text-[#526B42]' : 'text-red-500 font-black'">
+                            <span class="text-xs font-bold whitespace-nowrap" :class="selectedGood.stok_pcs > 0 ? 'text-[#526B42]' : 'text-red-500 font-black'">
                                 Stok Tersedia: <span x-text="selectedGood.stok_pcs"></span> Pcs
                             </span>
                         </template>
@@ -110,7 +123,7 @@
                            @input="quantityPcs = parseInt($event.target.value.replace(/[^0-9]/g, ''), 10) || null; calculatePrices()" 
                            @wheel.prevent placeholder="Contoh: 12" 
                            :class="isStockInsufficient ? 'border-red-500 focus:ring-red-500/50 bg-red-500/5' : 'border-border/60 focus:ring-primary/50'"
-                           class="w-full bg-background border rounded-xl px-4 py-3 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:border-primary transition-all">
+                           class="w-full h-12 bg-background border rounded-xl px-4 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:border-primary transition-all">
                     
                     <!-- Peringatan Visual Jika Stok Kosong (0 Pcs) -->
                     <template x-if="selectedGood && selectedGood.stok_pcs <= 0">
@@ -149,29 +162,35 @@
                 </div>
             </template>
 
-            <!-- Status Pengiriman, Status Pengambilan, & Target Selesai -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Status Pesanan, Status Pengambilan, & Target Selesai -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                 <div class="space-y-1.5">
-                    <label for="status_pengiriman" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengiriman</label>
-                    <select name="status_pengiriman" id="status_pengiriman" required class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
-                        <option value="Menunggu Konfirmasi" {{ old('status_pengiriman') === 'Menunggu Konfirmasi' ? 'selected' : '' }}>Menunggu Konfirmasi</option>
-                        <option value="Diproses" {{ old('status_pengiriman') === 'Diproses' ? 'selected' : '' }}>Diproses</option>
-                        <option value="Siap Diambil" {{ old('status_pengiriman') === 'Siap Diambil' ? 'selected' : '' }}>Siap Diambil</option>
-                        <option value="Selesai" {{ old('status_pengiriman', 'Menunggu Konfirmasi') === 'Selesai' ? 'selected' : '' }}>Selesai</option>
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="status_pengiriman" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pesanan</label>
+                    </div>
+                    <select name="status_pengiriman" id="status_pengiriman" x-model="statusPesanan" @change="onStatusPesananChange()" required class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                        <option value="Menunggu Konfirmasi">Menunggu Konfirmasi</option>
+                        <option value="Diproses">Diproses</option>
+                        <option value="Siap Diambil">Siap Diambil</option>
+                        <option value="Selesai">Selesai</option>
                     </select>
                 </div>
 
                 <div class="space-y-1.5">
-                    <label for="status_pengambilan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengambilan</label>
-                    <select name="status_pengambilan" id="status_pengambilan" required class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
-                        <option value="Belum Diambil" {{ old('status_pengambilan', 'Belum Diambil') === 'Belum Diambil' ? 'selected' : '' }}>Belum Diambil</option>
-                        <option value="Sudah Diambil" {{ old('status_pengambilan') === 'Sudah Diambil' ? 'selected' : '' }}>Sudah Diambil</option>
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="status_pengambilan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Status Pengambilan</label>
+                    </div>
+                    <select name="status_pengambilan" id="status_pengambilan" x-model="statusPengambilan" @change="onStatusPengambilanChange()" required class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                        <option value="Belum Diambil">Belum Diambil</option>
+                        <option value="Sudah Diambil">Sudah Diambil</option>
                     </select>
                 </div>
                 
                 <div class="space-y-1.5">
-                    <label for="tanggal_pesanan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Target Selesai / Pengambilan</label>
-                    <input type="date" name="tanggal_pesanan" id="tanggal_pesanan" min="{{ now()->toDateString() }}" required value="{{ old('tanggal_pesanan', now()->toDateString()) }}" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                    <div class="flex items-center min-h-[20px]">
+                        <label for="tanggal_pesanan" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Target Selesai / Pengambilan</label>
+                    </div>
+                    <input type="date" name="tanggal_pesanan" id="tanggal_pesanan" min="{{ now()->toDateString() }}" required value="{{ old('tanggal_pesanan', now()->toDateString()) }}" class="w-full h-12 bg-background border border-border/60 rounded-xl px-4 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
                 </div>
             </div>
         </div>
@@ -210,9 +229,31 @@
                         </template>
                     </div>
                     @if(auth()->check() && auth()->user()->role === 'PIC')
+                        <div x-show="selectedGood && quantityPcs > 0" class="mb-2 p-2.5 bg-muted/30 border border-border/50 rounded-xl space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="discount_percent" class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Diskon PIC (%)</label>
+                                <div class="flex items-center gap-1">
+                                    <template x-for="preset in [5, 10, 15, 20]" :key="preset">
+                                        <button type="button"
+                                                @click="discountPercent = preset; applyDiscountPercent()"
+                                                :class="Number(discountPercent) === preset ? 'bg-primary text-primary-foreground border-primary' : 'bg-background text-muted-foreground border-border/60 hover:border-primary/50 hover:text-primary'"
+                                                class="px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition-colors"
+                                                x-text="preset + '%'"></button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="relative">
+                                <input type="number" id="discount_percent" min="0" max="100" step="0.5" onwheel="this.blur()"
+                                       x-model="discountPercent"
+                                       @input="applyDiscountPercent()"
+                                       placeholder="0"
+                                       class="w-full bg-background border border-border/60 rounded-lg px-3 py-2 pr-8 text-sm font-mono font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">%</span>
+                            </div>
+                        </div>
                         <input type="text" id="harga_jual_pesanan_display" required 
                                :value="window.formatRupiahString(totalPrice)" 
-                               @input="totalPrice = window.parseRupiahString($event.target.value); isCustomPrice = true" 
+                               @input="totalPrice = window.parseRupiahString($event.target.value); discountPercent = ''; isCustomPrice = true" 
                                placeholder="0" 
                                :class="isSellingBelowHpp ? 'border-red-500 text-red-600 focus:border-red-500 focus:ring-red-500/50' : 'border-border text-primary focus:border-primary focus:ring-primary/50'"
                                class="w-full bg-background border-2 rounded-xl px-4 py-3.5 text-2xl font-mono font-black focus:outline-none focus:ring-2 transition-all">
@@ -224,6 +265,16 @@
                                title="Harga paten, tidak dapat diubah oleh Kasir">
                     @endif
                     <input type="hidden" name="harga_jual_pesanan" :value="totalPrice || 0">
+                    <input type="hidden" name="is_custom_price" :value="isCustomPrice ? 1 : 0">
+
+                    <template x-if="isCustomPrice && standardTotal > 0 && Number(totalPrice) !== standardTotal">
+                        <p class="text-[11px] font-semibold text-muted-foreground mt-1">
+                            Harga Standar: <span class="font-mono font-bold text-foreground" x-text="'Rp ' + standardTotal.toLocaleString('id-ID')"></span>
+                            <template x-if="Number(totalPrice) < standardTotal">
+                                <span class="text-amber-600 font-bold" x-text="' • Potongan Rp ' + (standardTotal - Number(totalPrice)).toLocaleString('id-ID') + ' (' + ((standardTotal - Number(totalPrice)) / standardTotal * 100).toFixed(1).replace(/\.0$/, '') + '%)'"></span>
+                            </template>
+                        </p>
+                    </template>
                     
                     <template x-if="isSellingBelowHpp">
                         <p class="text-xs font-bold text-red-500 mt-1 flex items-center gap-1.5 bg-red-500/10 p-2 rounded-lg">
@@ -310,10 +361,24 @@
             selectedGood: null,
             quantityPcs: {{ old('jumlah_pcs') !== null ? old('jumlah_pcs') : 'null' }},
             totalPrice: null,
+            discountPercent: '',
             isCustomPrice: false,
             timeObj: new Date(),
             paymentMethod: '{{ old('metode_pembayaran', 'lunas') }}',
             tipePesanan: '{{ old('tipe_pesanan', request('tab') === 'internal' ? 'internal' : 'eksternal') }}',
+            statusPesanan: '{{ old('status_pengiriman', 'Menunggu Konfirmasi') }}',
+            statusPengambilan: '{{ old('status_pengambilan', 'Belum Diambil') }}',
+
+            onStatusPesananChange() {
+                this.statusPengambilan = (this.statusPesanan === 'Selesai') ? 'Sudah Diambil' : 'Belum Diambil';
+            },
+            onStatusPengambilanChange() {
+                if (this.statusPengambilan === 'Sudah Diambil') {
+                    this.statusPesanan = 'Selesai';
+                } else if (this.statusPesanan === 'Selesai') {
+                    this.statusPesanan = 'Siap Diambil';
+                }
+            },
 
             uangDiterima: null,
             nominalDp: {{ old('nominal_dp') !== null ? old('nominal_dp') : 'null' }},
@@ -439,31 +504,59 @@
 
             updateSelectedGood() {
                 if (this.selectedGoodId) {
-                    const [beanId, berat] = this.selectedGoodId.split('-');
-                    this.selectedGood = this.finishedGoods.find(g => g.roasted_bean_id == beanId && g.berat_gram == berat);
+                    const [beanId, berat, packId] = this.selectedGoodId.split('-');
+                    this.selectedGood = this.finishedGoods.find(g => g.roasted_bean_id == beanId && g.berat_gram == berat && (!packId || g.packaging_id == packId));
                 } else {
                     this.selectedGood = null;
                 }
+                this.discountPercent = '';
                 this.isCustomPrice = false;
                 this.calculatePrices();
             },
 
+            get standardTotal() {
+                const quantity = Number(this.quantityPcs) || 0;
+                const recommendedPrice = Number(this.selectedGood?.harga_jual_per_pcs) || 0;
+                return (this.selectedGood && quantity > 0) ? quantity * recommendedPrice : 0;
+            },
+
+            applyDiscountPercent() {
+                const std = this.standardTotal;
+                const raw = String(this.discountPercent ?? '').trim();
+                if (raw === '' || Number(raw) <= 0) {
+                    this.discountPercent = raw === '' ? '' : 0;
+                    this.isCustomPrice = false;
+                    this.calculatePrices();
+                    return;
+                }
+                const pct = Math.min(100, Math.max(0, Number(raw) || 0));
+                if (pct !== Number(raw)) {
+                    this.discountPercent = pct;
+                }
+                if (std > 0) {
+                    this.totalPrice = Math.round(std * (1 - pct / 100));
+                    this.isCustomPrice = true;
+                }
+            },
+
             resetToStandardPrice() {
+                this.discountPercent = '';
                 this.isCustomPrice = false;
                 this.calculatePrices();
             },
 
             calculatePrices() {
+                const std = this.standardTotal;
+                if (Number(this.discountPercent) > 0 && std > 0) {
+                    const pct = Math.min(100, Math.max(0, Number(this.discountPercent)));
+                    this.totalPrice = Math.round(std * (1 - pct / 100));
+                    this.isCustomPrice = true;
+                    return;
+                }
                 if (this.isCustomPrice) {
                     return;
                 }
-                const quantity = Number(this.quantityPcs) || 0;
-                const recommendedPrice = Number(this.selectedGood?.harga_jual_per_pcs) || 0;
-                if (this.selectedGood && quantity > 0) {
-                    this.totalPrice = quantity * recommendedPrice;
-                } else {
-                    this.totalPrice = null;
-                }
+                this.totalPrice = std > 0 ? std : null;
             }
         }));
     });

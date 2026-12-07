@@ -28,54 +28,60 @@ class PackagingApiController extends Controller
         ]);
 
         try {
-            $roastedBean = RoastedBean::findOrFail($validated['roasted_bean_id']);
-            $pouch = Packaging::findOrFail($validated['packaging_id']);
-            
+            DB::beginTransaction();
+
+            $roastedBean = RoastedBean::lockForUpdate()->findOrFail($validated['roasted_bean_id']);
+            $pouch = Packaging::lockForUpdate()->findOrFail($validated['packaging_id']);
+
             $sticker = null;
             if (!empty($validated['sticker_id'])) {
-                $sticker = Packaging::findOrFail($validated['sticker_id']);
+                $sticker = Packaging::lockForUpdate()->findOrFail($validated['sticker_id']);
             }
 
             $stokDigunakan = $validated['jumlah_stok_digunakan_gram'];
-            
+
             // Auto-Adjust Ukuran: automatically adjust to target packaging size from DB
             $ukuranKemasan = $pouch->kapasitas_gram;
             if ($ukuranKemasan <= 0) {
+                DB::rollBack();
                 return response()->json(['message' => 'Kemasan utama (Pouch) harus memiliki kapasitas gram yang valid.'], 400);
             }
 
             // Validasi berat kopi yang digunakan minimal 1 kemasan
             if ($stokDigunakan < $ukuranKemasan) {
+                DB::rollBack();
                 return response()->json(['message' => 'Berat kopi yang digunakan tidak mencukupi untuk membuat minimal 1 kemasan.'], 400);
             }
 
             // Validasi apakah stok roasted bean cukup
             $batchStockSum = RoastingBatch::where('roasted_bean_id', $roastedBean->id)
                 ->where('status_batch', 'completed')
+                ->lockForUpdate()
                 ->sum('sisa_stok');
             $availableStock = max((float) $roastedBean->total_stok, (float) $batchStockSum);
 
             if ($availableStock < $stokDigunakan) {
+                DB::rollBack();
                 return response()->json(['message' => 'Stok Roasted Bean tidak mencukupi.'], 400);
             }
 
             // Hitung kebutuhan kemasan pcs berdasarkan berat kopi yang digunakan
-            $requiredPcs = floor($stokDigunakan / $ukuranKemasan);
+            $requiredPcs = (int) floor($stokDigunakan / $ukuranKemasan);
 
             // Validasi ketersediaan stok material pouch secara ril
             if ($pouch->stok_pcs < $requiredPcs) {
+                DB::rollBack();
                 return response()->json(['message' => "Stok kemasan kosong (Pouch) tidak mencukupi untuk jumlah kopi yang dikemas. Dibutuhkan minimal {$requiredPcs} pcs kemasan (Tersedia: {$pouch->stok_pcs} pcs)."], 400);
             }
 
             // Validasi ketersediaan stok material stiker secara ril
             if ($sticker && $sticker->stok_pcs < $requiredPcs) {
+                DB::rollBack();
                 return response()->json(['message' => "Stok stiker tidak mencukupi untuk jumlah kopi yang dikemas. Dibutuhkan minimal {$requiredPcs} pcs stiker (Tersedia: {$sticker->stok_pcs} pcs)."], 400);
             }
 
             // Output pcs yang dikemas wajib sama dengan kebutuhan riil
             $hasilKemasanPcs = $requiredPcs;
-
-            DB::beginTransaction();
 
             // 3. Update Stok Roasted Bean & RoastingBatch (FIFO)
             $stokTerkemas = $hasilKemasanPcs * $ukuranKemasan;
@@ -92,6 +98,7 @@ class PackagingApiController extends Controller
                 })
                 ->orderBy('tanggal_roasting', 'asc')
                 ->orderBy('id', 'asc')
+                ->lockForUpdate()
                 ->get();
 
             $remainingToDeduct = $stokTerkemas;
@@ -103,13 +110,11 @@ class PackagingApiController extends Controller
                 if ($batchStock >= $remainingToDeduct) {
                     $newBatchStock = $batchStock - $remainingToDeduct;
                     $batch->sisa_stok = $newBatchStock;
-                    $batch->berat_matang_bersih = round($newBatchStock / 1000, 2);
                     $batch->save();
                     $remainingToDeduct = 0;
                 } else {
                     $remainingToDeduct -= $batchStock;
                     $batch->sisa_stok = 0;
-                    $batch->berat_matang_bersih = 0;
                     $batch->save();
                 }
             }
@@ -120,6 +125,7 @@ class PackagingApiController extends Controller
                     ->where('stok_gram', '>', 0)
                     ->orderBy('tanggal_roasting', 'asc')
                     ->orderBy('id', 'asc')
+                    ->lockForUpdate()
                     ->get();
 
                 $remainingToDeductStocks = $stokTerkemas;
@@ -149,20 +155,27 @@ class PackagingApiController extends Controller
             $roastedBean->save();
 
             // 4. Kurangi Stok Kemasan Kosong (Pouch terpakai)
-            $pouch->stok_pcs -= $hasilKemasanPcs;
+            $pouch->stok_pcs = max(0, $pouch->stok_pcs - $hasilKemasanPcs);
             $pouch->save();
 
             // 5. Kurangi Stok Stiker (jika digunakan)
             if ($sticker) {
-                $sticker->stok_pcs -= $hasilKemasanPcs;
+                $sticker->stok_pcs = max(0, $sticker->stok_pcs - $hasilKemasanPcs);
                 $sticker->save();
             }
 
             // 6. Tambah/Update Stok Kopi Siap Jual (Finished Goods)
-            $finishedGood = FinishedGood::firstOrCreate(
-                ['roasted_bean_id' => $roastedBean->id, 'packaging_id' => $pouch->id],
-                ['stok_pcs' => 0]
-            );
+            $finishedGood = FinishedGood::where('roasted_bean_id', $roastedBean->id)
+                ->where('packaging_id', $pouch->id)
+                ->lockForUpdate()
+                ->first();
+            if (!$finishedGood) {
+                $finishedGood = FinishedGood::create([
+                    'roasted_bean_id' => $roastedBean->id,
+                    'packaging_id' => $pouch->id,
+                    'stok_pcs' => 0,
+                ]);
+            }
             $finishedGood->stok_pcs += $hasilKemasanPcs;
             $finishedGood->save();
 
@@ -205,7 +218,6 @@ class PackagingApiController extends Controller
                 $batch = RoastingBatch::findOrFail($request->batch_id);
                 $clearedGram = $batch->sisa_stok;
                 $batch->sisa_stok = 0;
-                $batch->berat_matang_bersih = 0;
                 $batch->save();
 
                 if ($batch->roasted_bean_id) {
@@ -223,7 +235,6 @@ class PackagingApiController extends Controller
                 if ($batch) {
                     $clearedGram = $batch->sisa_stok;
                     $batch->sisa_stok = 0;
-                    $batch->berat_matang_bersih = 0;
                     $batch->save();
 
                     $roastedBean = RoastedBean::find($batch->roasted_bean_id);

@@ -25,6 +25,8 @@ Homestead.yaml
 Thumbs.db
 baileys_auth_info/
 .agent/
+.agents/
+/graphify-out/
 /coverage.xml
 /coverage-xml/
 /infection.log

@@ -475,4 +475,79 @@ class PackagingProcessTest extends TestCase
             'stok_pcs' => 4,
         ]);
     }
+
+    public function test_packaging_does_not_overwrite_batch_berat_matang_bersih_so_hpp_stays_accurate(): void
+    {
+        $pic = User::factory()->create(['role' => 'PIC']);
+        $greenBean = GreenBean::create(['nama_biji' => 'GB Utuh', 'asal_kopi' => 'Ijen']);
+        $roastedBean = RoastedBean::create([
+            'nama_kopi' => 'Arabika Utuh',
+            'bentuk_akhir' => 'Biji Utuh',
+            'total_stok' => 1600,
+            'satuan_dasar' => 'gram',
+            'tanggal_roasting' => now()->toDateString(),
+            'tanggal_expire' => now()->addDays(30)->toDateString(),
+            'sisa_stok' => 0,
+        ]);
+
+        $batch = RoastingBatch::create([
+            'kode_batch' => 'RST-HPP-UTUH',
+            'user_id' => $pic->id,
+            'green_bean_id' => $greenBean->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'profil_sangrai' => 'Light Roast',
+            'durasi_roasting' => 10,
+            'waktu_first_crack' => 9,
+            'waktu_development' => 60,
+            'durasi_pre_heating' => 9,
+            'suhu' => 200,
+            'berat_mentah_gudang' => 2.0,
+            'berat_mentah_sortasi' => 1.9,
+            'berat_matang_kotor' => 1.7,
+            'berat_matang_bersih' => 1.6,
+            'sisa_stok' => 1600,
+            'persentase_susut' => 15.79,
+            'tanggal_roasting' => now()->toDateString(),
+            'status_batch' => 'completed',
+            'biaya_bahan_baku' => 300000,
+        ]);
+
+        $pouch = Packaging::create([
+            'tipe' => 'Pouch Alumunium',
+            'nama_kemasan' => 'Pouch Tes Putih 200g',
+            'kapasitas_gram' => 200,
+            'harga_satuan' => 1250,
+            'stok_pcs' => 20,
+        ]);
+
+        // Kemas 1000g (5 pcs @ 200g), tersisa 600g di gudang
+        $this->actingAs($pic)->postJson('/internal-api/pengemasan/process', [
+            'roasted_bean_id' => $roastedBean->id,
+            'packaging_id' => $pouch->id,
+            'jumlah_stok_digunakan_gram' => 1000,
+        ])->assertStatus(200);
+
+        $batch->refresh();
+        $this->assertEquals(600, $batch->sisa_stok);
+        $this->assertEquals(1.6, (float) $batch->berat_matang_bersih);
+
+        // HPP preview tetap menghitung berdasarkan hasil asli batch 1.6 kg (8 pcs), bukan sisa 0.6 kg
+        $preview = $this->actingAs($pic)->postJson('/internal-api/hpp-calculator/preview', [
+            'batch' => json_encode([
+                'id' => $batch->id,
+                'berat_matang_bersih' => $batch->berat_matang_bersih,
+                'harga_bahan_baku' => $batch->biaya_bahan_baku,
+                'durasi_pre_heating' => $batch->durasi_pre_heating,
+                'waktu_first_crack' => $batch->waktu_first_crack,
+                'waktu_development' => $batch->waktu_development,
+            ]),
+            'hasil_kemasan_pcs' => 8,
+            'pouch_id' => $pouch->id,
+        ]);
+
+        $preview->assertStatus(200)
+            ->assertJsonPath('max_output_pcs', 8)
+            ->assertJsonPath('biaya_bahan_baku', 300000);
+        $this->assertLessThan(45000, $preview->json('hpp_per_pcs'));
+    }
 }

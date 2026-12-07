@@ -78,14 +78,21 @@
                 </div>
                 <div class="p-5 space-y-4">
                     <div>
-                        <label class="block text-sm font-bold text-muted-foreground mb-1">Pilih Batch Roasting</label>
+                        <div class="flex justify-between items-center mb-1 gap-2">
+                            <label class="block text-sm font-bold text-muted-foreground">Pilih Batch Roasting</label>
+                            <span x-show="batches.length > 0" class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300" x-text="batches.length + ' Belum Dihitung HPP'"></span>
+                            <span x-show="batches.length === 0" class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-green-500/15 text-green-700 dark:text-green-300">Semua Batch Sudah Dihitung</span>
+                        </div>
                         <select 
                         x-model="form.selectedBatch" 
-                        @change="fetchPreview()" 
+                        @change="onBatchSelect()" 
                         class="w-full bg-background border border-border rounded-xl px-4 py-3 font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
-                            <option value=""> Pilih Batch </option>
+                            <option value="" x-text="batches.length > 0 ? '-- Pilih Batch Baru (' + batches.length + ' menunggu) --' : '-- Tidak ada batch baru (pilih dari Riwayat jika tambah kemasan) --'"></option>
+                            <template x-if="variantBatch && !batches.some(b => b.id === variantBatch.id)">
+                                <option :value="JSON.stringify(variantBatch)" x-text="variantBatch.kode_batch + ' (Varian Kemasan)'"></option>
+                            </template>
                             <template x-for="batch in batches" :key="batch.id">
-                                <option :value="JSON.stringify(batch)" x-text="batch.kode_batch + ' | ' + batch.green_bean_nama + ' | Berat: ' + batch.berat_matang_bersih + ' kg'"></option>
+                                <option :value="JSON.stringify(batch)" x-text="batch.kode_batch"></option>
                             </template>
                         </select>
                         <p class="text-xs text-muted-foreground mt-1" x-show="form.selectedBatch">
@@ -98,10 +105,14 @@
                             <span class="text-xs font-bold text-primary uppercase tracking-wider">Info Produksi Batch</span>
                             <span class="px-2 py-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-black rounded-full" x-text="'Susut: ' + (JSON.parse(form.selectedBatch).persentase_susut || 0) + '%'"></span>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                             <div class="bg-background p-2 rounded-lg border border-border/50">
-                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Roaster / Operator</p>
-                                <p class="text-xs font-bold text-primary truncate" x-text="JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0 ? JSON.parse(form.selectedBatch).pekerja_list.join(', ') : 'Operator Roastery'"></p>
+                                <p class="text-[9px] font-bold text-muted-foreground uppercase">Hasil Jadi</p>
+                                <p class="text-xs font-bold text-primary truncate" x-text="JSON.parse(form.selectedBatch).green_bean_nama || '-'"></p>
+                            </div>
+                            <div class="bg-background p-2 rounded-lg border border-border/50">
+                                <p class="text-[9px] font-bold text-muted-foreground uppercase" x-text="(JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0) ? 'Operator' : (JSON.parse(form.selectedBatch).operator_role || 'Operator')"></p>
+                                <p class="text-xs font-bold text-primary truncate" x-text="(JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0) ? JSON.parse(form.selectedBatch).pekerja_list.join(', ') : (JSON.parse(form.selectedBatch).operator_nama || 'Operator')"></p>
                             </div>
                             <div class="bg-background p-2 rounded-lg border border-border/50">
                                 <p class="text-[9px] font-bold text-muted-foreground uppercase">Hasil Bersih</p>
@@ -131,14 +142,21 @@
                     <div>
                         <label class="block text-sm font-bold text-muted-foreground mb-1">Pilih Kemasan</label>
                         <select 
+                        x-ref="pouchSelect"
                         x-model="form.selectedPouch" 
                         @change="onPouchChange($event)" 
                         class="w-full bg-background border border-border rounded-xl px-4 py-3 font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all">
                             <option value=""> Pilih Pouch </option>
                             @foreach($packagings->filter(fn($p) => $p->kapasitas_gram > 0) as $pack)
-                                <option value="{{ $pack->id }}" data-hpp="{{ $pack->harga_satuan }}" data-capacity="{{ $pack->kapasitas_gram }}" data-stock="{{ $pack->stok_pcs }}">{{ $pack->nama_kemasan }} (Rp{{ number_format($pack->harga_satuan, 0, ',', '.') }}/pcs)</option>
+                                <option value="{{ $pack->id }}" data-hpp="{{ $pack->harga_satuan }}" data-capacity="{{ $pack->kapasitas_gram }}" data-stock="{{ $pack->stok_pcs }}" :disabled="isPackagingAlreadyCalculated({{ $pack->id }})">{{ $pack->nama_kemasan }} (Rp{{ number_format($pack->harga_satuan, 0, ',', '.') }}/pcs)</option>
                             @endforeach
                         </select>
+                        <p class="text-[11px] text-secondary font-semibold mt-1" x-show="selectedBatchObj && (selectedBatchObj.calculated_packaging_ids || []).length > 0" style="display: none;">
+                            Menghitung varian kemasan lain untuk batch <span class="font-mono font-bold" x-text="selectedBatchObj?.kode_batch"></span> (kemasan yang sudah pernah dihitung dinonaktifkan).
+                        </p>
+                        <p class="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1.5 flex items-center gap-1" x-show="form.selectedPouch && Number(form.pouch_hpp || 0) <= 0" style="display: none;">
+                            <span>⚠️ Harga satuan kemasan ini masih Rp 0/pcs. Lakukan Restok di menu <strong>Gudang → Kemasan Kosong</strong> agar HPP akurat.</span>
+                        </p>
                     </div>
 
                     <div>
@@ -152,6 +170,9 @@
                                 <option value="{{ $pack->id }}" data-hpp="{{ $pack->harga_satuan }}" data-stock="{{ $pack->stok_pcs }}">{{ $pack->nama_kemasan }} (Rp{{ number_format($pack->harga_satuan, 0, ',', '.') }}/pcs)</option>
                             @endforeach
                         </select>
+                        <p class="text-xs text-amber-600 dark:text-amber-400 font-semibold mt-1.5 flex items-center gap-1" x-show="form.selectedSticker && Number(form.sticker_hpp || 0) <= 0" style="display: none;">
+                            <span>⚠️ Harga satuan stiker ini masih Rp 0/pcs. Lakukan Restok di menu <strong>Gudang → Kemasan Kosong</strong> agar HPP akurat.</span>
+                        </p>
                     </div>
 
                     <div>
@@ -167,24 +188,31 @@
                     </div>
 
                     <div>
-                        <div class="flex justify-between items-center mb-1">
+                        <div class="flex justify-between items-center mb-1 gap-2">
                             <label class="block text-sm font-bold text-muted-foreground">Harga Jual Final per Pcs (Rp) <span class="text-red-500">*</span></label>
-                            <button type="button" 
-                                    x-show="preview.hpp_per_pcs > 0"
-                                    @click="form.harga_jual_final = Math.ceil((preview.hpp_per_pcs * 1.5) / 500) * 500" 
-                                    class="text-xs text-primary underline font-bold hover:text-primary/80 transition-colors">
-                                Gunakan Saran (+50%)
-                            </button>
+                            <div class="flex items-center gap-2 shrink-0" x-show="preview.hpp_per_pcs > 0">
+                                <button type="button"
+                                        @click="form.harga_jual_final = Math.ceil(preview.hpp_per_pcs / 500) * 500; isPriceManuallyEdited = false"
+                                        class="text-xs text-secondary underline font-bold hover:text-secondary/80 transition-colors">
+                                    HPP 
+                                </button>
+                                <button type="button" 
+                                        @click="form.harga_jual_final = Math.ceil((preview.hpp_per_pcs * 1.5) / 500) * 500; isPriceManuallyEdited = true" 
+                                        class="text-xs text-primary underline font-bold hover:text-primary/80 transition-colors">
+                                    (+50%)
+                                </button>
+                            </div>
                         </div>
                         <input type="number"
                                min="1"
                                max="100000000"
                                onwheel="this.blur()"
-                               x-model="form.harga_jual_final" 
+                               x-model="form.harga_jual_final"
+                               @input="isPriceManuallyEdited = ($event.target.value !== '')" 
                                class="w-full bg-background border border-border rounded-xl px-4 py-3 text-sm text-primary font-mono focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all" 
-                               placeholder="Contoh: 20000">
+                               placeholder="Contoh: 42500">
                         <p class="text-[10px] text-muted-foreground mt-1">
-                            Wajib diisi. Harga satuan per pcs ini yang akan dikunci dan digunakan kasir pada menu Penjualan.
+                            Otomatis terisi dari HPP per pcs (dibulatkan ke kelipatan Rp 500 ke atas). Harga ini akan dikunci untuk kasir di menu Penjualan.
                         </p>
                     </div>
                 </div>
@@ -302,36 +330,54 @@
 
     <!-- History Table -->
     <div x-show="mobileTab === 'history' || window.innerWidth >= 1024" class="mt-8 bg-card border border-border shadow-sm rounded-2xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-border/50 flex justify-between items-center bg-muted/20">
-            <h2 class="font-heading font-bold text-lg text-primary">Riwayat Kalkulasi HPP</h2>
+        <div class="px-6 py-4 border-b border-border/50 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 bg-muted/20">
+            <div>
+                <h2 class="font-heading font-bold text-lg text-primary">Riwayat Kalkulasi HPP</h2>
+                <p class="text-xs text-muted-foreground">Batch yang sudah dihitung HPP-nya beserta harga jual final per pcs yang dikunci untuk Penjualan.</p>
+            </div>
         </div>
         <div class="overflow-x-auto">
             <table class="hidden md:table w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
                         <th class="p-4">Kode Batch</th>
-                        <th class="p-4">Tanggal Roast</th>
+                        <th class="p-4">Produk & Kemasan</th>
+                        <th class="p-4">Tanggal Hitung</th>
                         <th class="p-4">Hasil (Pcs)</th>
                         <th class="p-4 text-right">Total HPP</th>
                         <th class="p-4 text-right">HPP / Pcs</th>
+                        <th class="p-4 text-right">Harga Jual / Pcs</th>
                         <th class="p-4 text-center">Status</th>
+                        <th class="p-4 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/30">
                     <template x-for="batch in paginatedHppBatches" :key="batch.id">
                         <tr class="hover:bg-muted/10 transition-colors">
-                            <td class="p-4 text-sm font-mono font-bold text-foreground" x-text="batch.kode_batch"></td>
-                            <td class="p-4 text-xs font-mono text-muted-foreground" x-text="new Date(batch.hpp.created_at).toLocaleDateString('id-ID')"></td>
-                            <td class="p-4 text-sm font-bold text-primary" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs'"></td>
-                            <td class="p-4 text-right font-mono font-bold text-muted-foreground" x-text="formatRupiah(batch.hpp.total_hpp)"></td>
-                            <td class="p-4 text-right font-mono font-bold text-secondary" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0)"></td>
+                            <td class="p-4 text-sm font-mono font-bold text-foreground whitespace-nowrap" x-text="batch.kode_batch"></td>
+                            <td class="p-4 text-xs font-bold text-primary" x-text="batch.produk_nama || batch.kemasan_nama || '-'"></td>
+                            <td class="p-4 text-xs font-mono text-muted-foreground whitespace-nowrap" x-text="new Date(batch.hpp.created_at).toLocaleDateString('id-ID')"></td>
+                            <td class="p-4 text-sm font-bold text-primary whitespace-nowrap" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs'"></td>
+                            <td class="p-4 text-right font-mono font-bold text-muted-foreground whitespace-nowrap" x-text="formatRupiah(batch.hpp.total_hpp)"></td>
+                            <td class="p-4 text-right font-mono font-bold text-secondary whitespace-nowrap" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0)"></td>
+                            <td class="p-4 text-right font-mono font-black text-primary whitespace-nowrap" x-text="formatRupiah(batch.harga_jual_final)"></td>
                             <td class="p-4 text-center">
                                 <span class="px-2.5 py-1 bg-green-500/10 text-green-600 text-[10px] font-black rounded-full uppercase tracking-widest border border-green-500/20">Tersimpan</span>
+                            </td>
+                            <td class="p-4 text-center">
+                                <button type="button"
+                                        x-show="batch.show_add_variant && batch.batch_payload"
+                                        @click="loadHistoryBatchForVariant(batch.batch_payload)"
+                                        class="px-2.5 py-1 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors whitespace-nowrap"
+                                        title="Hitung HPP batch ini untuk jenis/ukuran kemasan berbeda">
+                                    + Kemasan Lain
+                                </button>
+                                <span x-show="!batch.show_add_variant" class="text-[10px] text-muted-foreground font-semibold">Varian Batch</span>
                             </td>
                         </tr>
                     </template>
                     <tr x-show="filteredHppBatches.length === 0">
-                        <td colspan="6" class="p-8 text-center text-muted-foreground font-medium text-sm">Belum ada riwayat perhitungan HPP yang tersimpan.</td>
+                        <td colspan="9" class="p-8 text-center text-muted-foreground font-medium text-sm">Belum ada riwayat perhitungan HPP yang tersimpan.</td>
                     </tr>
                 </tbody>
             </table>
@@ -341,26 +387,30 @@
         <div class="grid grid-cols-1 gap-3 p-4 md:hidden">
             <template x-for="batch in paginatedHppBatches" :key="batch.id">
                 <div class="bg-background border border-border/50 rounded-xl p-4 space-y-2.5 shadow-sm">
-                    <div class="flex justify-between items-start">
+                    <div class="flex justify-between items-start gap-2">
                         <div>
                             <span class="text-xs font-mono font-black text-foreground" x-text="batch.kode_batch"></span>
+                            <span class="text-xs font-bold text-primary block" x-text="batch.produk_nama || batch.kemasan_nama || '-'"></span>
                             <span class="text-[10px] text-muted-foreground block mt-0.5" x-text="new Date(batch.hpp.created_at).toLocaleDateString('id-ID')"></span>
                         </div>
                         <span class="px-2 py-0.5 bg-green-500/10 text-green-600 text-[9px] font-black rounded-full uppercase tracking-widest border border-green-500/20">Tersimpan</span>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 text-center bg-muted/20 p-2 rounded-lg border border-border/40">
+                    <div class="grid grid-cols-2 gap-2 text-center bg-muted/20 p-2 rounded-lg border border-border/40">
                         <div>
-                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">Hasil</span>
-                            <span class="text-xs font-bold text-primary font-mono" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs'"></span>
+                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">Hasil / Total</span>
+                            <span class="text-xs font-bold text-primary font-mono" x-text="batch.hpp.hasil_kemasan_pcs + ' Pcs • ' + formatRupiah(batch.hpp.total_hpp)"></span>
                         </div>
                         <div>
-                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">Total HPP</span>
-                            <span class="text-xs font-bold text-foreground font-mono whitespace-nowrap" x-text="formatRupiah(batch.hpp.total_hpp)"></span>
+                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">HPP / Harga Jual</span>
+                            <span class="text-xs font-black text-secondary font-mono whitespace-nowrap" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0) + ' → ' + formatRupiah(batch.harga_jual_final)"></span>
                         </div>
-                        <div>
-                            <span class="text-[9px] text-muted-foreground uppercase font-bold block">HPP / Pcs</span>
-                            <span class="text-xs font-black text-secondary font-mono whitespace-nowrap" x-text="formatRupiah(batch.hpp.hasil_kemasan_pcs > 0 ? (batch.hpp.total_hpp / batch.hpp.hasil_kemasan_pcs) : 0)"></span>
-                        </div>
+                    </div>
+                    <div class="pt-1 flex justify-end" x-show="batch.show_add_variant && batch.batch_payload">
+                        <button type="button"
+                                @click="loadHistoryBatchForVariant(batch.batch_payload)"
+                                class="px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors">
+                            + Kemasan Lain
+                        </button>
                     </div>
                 </div>
             </template>
@@ -403,6 +453,8 @@
             // Ubah jadi hppHistory agar jelas menampung data riwayat
             hppHistory: @json($hppHistory),
             batches: @json($batches ?? []), // Data batch untuk form input di atas
+            variantBatch: null,
+            isPriceManuallyEdited: false,
             loading: false,
 
             // Pagination States
@@ -415,12 +467,58 @@
                     return {
                         id: item.id,
                         kode_batch: item.kode_batch || (item.roasting_batch ? item.roasting_batch.kode_batch : 'BATCH-' + item.roasting_batch_id),
+                        produk_nama: item.produk_nama || item.kemasan_nama || '-',
+                        kemasan_nama: item.kemasan_nama || '-',
+                        harga_jual_final: item.harga_jual_final || 0,
+                        show_add_variant: !!item.show_add_variant,
+                        batch_payload: item.batch_payload || null,
                         hpp: {
                             created_at: item.created_at,
                             hasil_kemasan_pcs: item.hasil_kemasan_pcs,
                             total_hpp: item.total_hpp
                         }
                     };
+                });
+            },
+            get selectedBatchObj() {
+                if (!this.form.selectedBatch) return null;
+                try {
+                    return JSON.parse(this.form.selectedBatch);
+                } catch (e) {
+                    return null;
+                }
+            },
+            isPackagingAlreadyCalculated(packId) {
+                const calculated = this.selectedBatchObj?.calculated_packaging_ids || [];
+                return calculated.includes(Number(packId));
+            },
+            onBatchSelect() {
+                if (this.form.selectedPouch && this.isPackagingAlreadyCalculated(this.form.selectedPouch)) {
+                    this.form.selectedPouch = '';
+                    this.form.pouch_hpp = 0;
+                    this.form.pouch_capacity_gram = 0;
+                    this.form.hasil_kemasan_pcs = '';
+                } else {
+                    this.form.hasil_kemasan_pcs = this.getMaxPcs() || '';
+                }
+                this.fetchPreview();
+            },
+            loadHistoryBatchForVariant(payload) {
+                if (!payload) return;
+                this.variantBatch = payload;
+                this.mobileTab = 'calc';
+                this.form.selectedPouch = '';
+                this.form.selectedSticker = '';
+                this.form.hasil_kemasan_pcs = '';
+                this.form.pouch_capacity_gram = 0;
+                this.form.pouch_hpp = 0;
+                this.form.sticker_hpp = 0;
+                this.form.harga_jual_final = '';
+                this.isPriceManuallyEdited = false;
+                this.$nextTick(() => {
+                    this.form.selectedBatch = JSON.stringify(payload);
+                    this.fetchPreview();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                 });
             },
             get totalHppPages() {
@@ -556,8 +654,8 @@
                     
                     if(res.ok) {
                         this.preview = await res.json();
-                        if (!this.form.harga_jual_final && this.preview.hpp_per_pcs > 0) {
-                            this.form.harga_jual_final = Math.ceil((this.preview.hpp_per_pcs * 1.5) / 500) * 500;
+                        if (!this.isPriceManuallyEdited && this.preview.hpp_per_pcs > 0) {
+                            this.form.harga_jual_final = Math.ceil(this.preview.hpp_per_pcs / 500) * 500;
                         }
                     }
                 } catch(e) {

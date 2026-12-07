@@ -277,7 +277,11 @@
                 @foreach($recent_logs as $log)
                     <div class="relative flex items-start gap-4">
                         <div class="w-10 h-10 bg-card border border-border rounded-full flex items-center justify-center text-primary shrink-0 z-10 shadow-sm relative left-0.5 shadow-sm">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                            <!-- Roasting/Flame Icon -->
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+                                <path d="M9.879 16.121A3 3 0 1012.015 11L11 14H9.879z" />
+                            </svg>
                         </div>
                         <div class="pt-0.5 pl-1 pb-1 flex-1">
                             <p class="text-sm font-bold text-primary leading-tight mb-1">{{ $log['type'] }}</p>

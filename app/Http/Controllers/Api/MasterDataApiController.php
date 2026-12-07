@@ -39,7 +39,7 @@ class MasterDataApiController extends Controller
             'nama_kemasan' => ['required', 'string', 'max:255', Rule::unique('packagings', 'nama_kemasan')->ignore($id)],
             'kapasitas_gram' => 'required|integer|min:0',
             'satuan' => ['required', 'string', 'max:255'],
-            'harga_satuan' => 'required|integer|min:0',
+            'harga_satuan' => 'nullable|integer|min:0',
             'harga_total_pembelian' => 'nullable|integer|min:0',
             'jumlah_qty_pembelian' => 'nullable|integer|min:0',
             'stok_pcs' => 'nullable|integer|min:0',
@@ -51,6 +51,7 @@ class MasterDataApiController extends Controller
         $validated = $this->resolvePackagingValidationData($request);
 
         $validated['stok_pcs'] = $validated['stok_pcs'] ?? 0;
+        $validated['harga_satuan'] = $validated['harga_satuan'] ?? 0;
 
         $packaging = Packaging::create($validated);
         return response()->json(['message' => 'Kemasan berhasil ditambahkan', 'data' => $packaging]);
@@ -59,6 +60,12 @@ class MasterDataApiController extends Controller
     public function updatePackaging(Request $request, $id)
     {
         $validated = $this->resolvePackagingValidationData($request, (int) $id);
+        if (array_key_exists('harga_satuan', $validated) && is_null($validated['harga_satuan'])) {
+            unset($validated['harga_satuan']);
+        }
+        if (array_key_exists('stok_pcs', $validated) && is_null($validated['stok_pcs'])) {
+            unset($validated['stok_pcs']);
+        }
         $packaging = Packaging::findOrFail($id);
         $packaging->update($validated);
         return response()->json(['message' => 'Kemasan berhasil diperbarui', 'data' => $packaging]);

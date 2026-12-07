@@ -81,12 +81,13 @@ class RoastingApiController extends Controller
         try {
             DB::beginTransaction();
 
-            $greenBean = GreenBean::findOrFail($validated['green_bean_id']);
+            $greenBean = GreenBean::lockForUpdate()->findOrFail($validated['green_bean_id']);
 
             // 1. Validasi Stok Mentah (konversi Kg -> Gram) dari seluruh batch
             $beratMentahGram = $validated['berat_mentah_gudang'] * 1000;
-            $totalAvailable = \App\Models\GreenBeanStock::where('green_bean_id', $greenBean->id)->sum('stok_gram');
+            $totalAvailable = \App\Models\GreenBeanStock::where('green_bean_id', $greenBean->id)->lockForUpdate()->sum('stok_gram');
             if ($totalAvailable < $beratMentahGram) {
+                DB::rollBack();
                 return response()->json(['message' => 'Stok Green Bean di gudang tidak mencukupi.'], 400);
             }
 
@@ -95,6 +96,7 @@ class RoastingApiController extends Controller
                 ->where('stok_gram', '>', 0)
                 ->orderBy('tanggal_beli', 'asc')
                 ->orderBy('id', 'asc')
+                ->lockForUpdate()
                 ->get();
 
             $biayaBahanBaku = 0;
