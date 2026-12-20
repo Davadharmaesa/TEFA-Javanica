@@ -62,7 +62,7 @@
         </button>
     </div>
 
-    <div x-show="activeTab === 'internal'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
+    <div x-cloak x-show="activeTab === 'internal'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-border/50 bg-primary/5 flex justify-between items-center">
             <div>
                 <h2 class="text-lg font-heading font-bold text-primary">Daftar Pre-Order Internal</h2>
@@ -70,18 +70,18 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse min-w-[950px]">
+            <table class="hidden md:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
-                        <th class="p-4 pl-6 whitespace-nowrap w-[8%]">ID</th>
-                        <th class="p-4 min-w-[110px] whitespace-nowrap w-[12%]">Pelanggan</th>
-                        <th class="p-4 min-w-[280px] whitespace-nowrap w-[30%]">Produk & Jumlah</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Total</th>
+                        <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
+                        <th class="p-4 min-w-[100px] whitespace-nowrap w-[12%]">Pelanggan</th>
+                        <th class="p-4 min-w-[220px] whitespace-nowrap w-[25%]">Produk & Jumlah</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Total</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Ambil</th>
-                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[10%]">Aksi</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Status Ambil</th>
+                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[8%]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/30">
@@ -242,7 +242,7 @@
         </div>
     </div>
 
-    <div x-show="activeTab === 'external'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
+    <div x-cloak x-show="activeTab === 'external'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
         <div class="px-6 py-4 border-b border-border/50 bg-primary/5 flex justify-between items-center">
             <div>
                 <h2 class="text-lg font-heading font-bold text-primary">Daftar Pre-Order Eksternal</h2>
@@ -250,18 +250,18 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse min-w-[950px]">
+            <table class="hidden md:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
-                        <th class="p-4 pl-6 whitespace-nowrap w-[8%]">ID</th>
-                        <th class="p-4 min-w-[110px] whitespace-nowrap w-[12%]">Pelanggan</th>
-                        <th class="p-4 min-w-[280px] whitespace-nowrap w-[30%]">Produk & Jumlah</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Total</th>
+                        <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
+                        <th class="p-4 min-w-[100px] whitespace-nowrap w-[12%]">Pelanggan</th>
+                        <th class="p-4 min-w-[220px] whitespace-nowrap w-[25%]">Produk & Jumlah</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Total</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
                         <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
-                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Ambil</th>
-                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[10%]">Aksi</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Status Ambil</th>
+                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[8%]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/30">

@@ -132,7 +132,7 @@ class MasterDataApiController extends Controller
     public function getGreenBeans()
     {
         $beans = GreenBean::withSum('stocks as stok_gram', 'stok_gram')->get()->map(function ($item) {
-            $item->stok_gram = $item->stok_gram ?? 0;
+            $item->stok_gram = (int) ($item->stok_gram ?? 0);
             return $item;
         });
         return response()->json($beans);
@@ -187,7 +187,21 @@ class MasterDataApiController extends Controller
     // --- ROASTED BEAN ---
     public function getRoastedBeans()
     {
-        $beans = RoastedBean::all();
+        $stockByBean = \App\Models\RoastingBatch::where('status_batch', 'completed')
+            ->get()
+            ->groupBy('roasted_bean_id')
+            ->map(function ($batches) {
+                return (int) $batches->sum(function ($batch) {
+                    return $batch->sisa_stok !== null
+                        ? (int) $batch->sisa_stok
+                        : (int) round($batch->berat_matang_bersih * 1000);
+                });
+            });
+
+        $beans = RoastedBean::all()->map(function ($bean) use ($stockByBean) {
+            $bean->total_stok = $stockByBean->get($bean->id, 0);
+            return $bean;
+        });
         return response()->json($beans);
     }
 

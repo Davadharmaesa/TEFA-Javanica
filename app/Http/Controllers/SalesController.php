@@ -41,7 +41,7 @@ class SalesController extends Controller
             }
 
             return [
-                'id' => 'PO-OUT-' . str_pad($order->id, 3, '0', STR_PAD_LEFT),
+                'id' => (($order->tipe_pesanan ?? 'eksternal') === 'internal' ? 'PO-IN-' : 'PO-OUT-') . str_pad($order->id, 3, '0', STR_PAD_LEFT),
                 'raw_id' => $order->id,
                 'customer_name' => $order->nama_pesanan,
                 'item' => $itemName,
@@ -206,7 +206,7 @@ class SalesController extends Controller
             }
         }
 
-        $roastedBean->total_stok = max(0, (int) $roastedBean->total_stok - $grams);
+        $roastedBean->total_stok = (int) $roastedBean->total_stok - $grams;
         $roastedBean->save();
     }
 
@@ -277,35 +277,30 @@ class SalesController extends Controller
      * Show the form for creating a new Pre-Order
      */
     private function calculateProductPricing(int $roastedBeanId, ?Packaging $packaging): array
-{
-    if (!$packaging || $packaging->kapasitas_gram <= 0) {
+    {
+        if (!$packaging || $packaging->kapasitas_gram <= 0) {
+            return [
+                'hpp_per_pcs' => 0,
+                'harga_jual_per_pcs' => 0,
+            ];
+        }
+
+        $latestHpp = \App\Models\HppCalculation::whereHas('roastingBatch', function ($query) use ($roastedBeanId) {
+            $query->where('roasted_bean_id', $roastedBeanId);
+        })->where('packaging_id', $packaging->id)->latest()->first();
+
+        if ($latestHpp && $latestHpp->hasil_kemasan_pcs > 0) {
+            return [
+                'hpp_per_pcs' => round($latestHpp->total_hpp / $latestHpp->hasil_kemasan_pcs),
+                'harga_jual_per_pcs' => (float) ($latestHpp->harga_jual_final ?? 0),
+            ];
+        }
+
         return [
             'hpp_per_pcs' => 0,
-            'harga_jual_per_pcs' => 0
+            'harga_jual_per_pcs' => 0,
         ];
     }
-
-    $latestHpp = \App\Models\HppCalculation::whereHas('roastingBatch', function ($query) use ($roastedBeanId) {
-        $query->where('roasted_bean_id', $roastedBeanId);
-    })->where('packaging_id', $packaging->id)->latest()->first();
-
-    if ($latestHpp && $latestHpp->hasil_kemasan_pcs > 0) {
-        $hppPerPcs = round(
-            $latestHpp->total_hpp / $latestHpp->hasil_kemasan_pcs
-        );
-
-        $hargaJualFinal = (float) ($latestHpp->harga_jual_final ?? 0);
-    } else {
-        // Strict mode: belum ada HPP & harga jual final dari PIC
-        $hppPerPcs = 0;
-        $hargaJualFinal = 0;
-    }
-
-    return [
-        'hpp_per_pcs' => $hppPerPcs,
-        'harga_jual_per_pcs' => $hargaJualFinal,
-    ];
-}
 
     public function create()
     {
@@ -371,7 +366,7 @@ class SalesController extends Controller
                 ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
                 : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
-            if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if ($pcs > 0) {
                 $request->merge([
                     'harga_jual_pesanan' => $pcs * $pricing['harga_jual_per_pcs'],
                 ]);
@@ -410,6 +405,11 @@ class SalesController extends Controller
                 $finishedGood = $resolved['finished_good'];
                 $packaging = $resolved['packaging'];
 
+                if (!$packaging) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Produk atau kemasan yang dipilih tidak valid.'])->withInput();
+                }
+
                 if ($finishedGood) {
                     $stokTersedia = (int) $finishedGood->stok_pcs;
                     if ($stokTersedia <= 0) {
@@ -438,7 +438,11 @@ class SalesController extends Controller
                 DB::rollBack();
                 return back()->withErrors(['finished_good_id' => 'Produk ini belum dapat dijual karena Harga Jual Final belum ditetapkan oleh PIC di Kalkulator HPP.'])->withInput();
             }
-            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if (!$isPicCustomPrice && $packagingId !== null && $jumlahPcs > 0) {
+                if (($pricing['harga_jual_per_pcs'] ?? 0) <= 0) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Harga jual produk belum ditetapkan.'])->withInput();
+                }
                 $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
@@ -564,6 +568,8 @@ class SalesController extends Controller
      */
     public function edit($id)
     {
+        abort_unless(Auth::check() && Auth::user()->role === 'PIC', 403, 'Akses ditolak');
+
         $order = PesananKeluar::findOrFail($id);
         $finishedGoods = \App\Models\FinishedGood::with(['roastedBean', 'packaging'])->get();
         
@@ -634,6 +640,8 @@ class SalesController extends Controller
      */
     public function update(Request $request, $id)
     {
+        abort_unless(Auth::check() && Auth::user()->role === 'PIC', 403, 'Akses ditolak');
+
         $isPicCustomPrice = Auth::check() && Auth::user()->role === 'PIC' && $request->boolean('is_custom_price');
 
         if (!$isPicCustomPrice && $request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
@@ -646,7 +654,7 @@ class SalesController extends Controller
                 ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
                 : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
-            if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if ($pcs > 0) {
                 $request->merge([
                     'harga_jual_pesanan' => $pcs * $pricing['harga_jual_per_pcs'],
                 ]);
@@ -674,7 +682,6 @@ class SalesController extends Controller
             DB::beginTransaction();
 
             $order = PesananKeluar::lockForUpdate()->findOrFail($id);
-
             // SECURITY: Prevent cashier from modifying Lunas/DP orders
             if (in_array(strtolower($order->status_pembayaran), ['lunas', 'dp'])) {
                 if (!Auth::check() || Auth::user()->role !== 'PIC') {
@@ -715,6 +722,11 @@ class SalesController extends Controller
                 $finishedGood = $resolved['finished_good'];
                 $packaging = $resolved['packaging'];
 
+                if (!$packaging) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Produk atau kemasan yang dipilih tidak valid.'])->withInput();
+                }
+
                 if ($finishedGood) {
                     $stokTersedia = (int) $finishedGood->stok_pcs;
                     if ($stokTersedia <= 0) {
@@ -749,7 +761,11 @@ class SalesController extends Controller
 
             // Automatic transaction total calculation based on product pricing (unless PIC sets custom price)
             $pricing = $this->calculateProductPricing($roastedBean->id, $packaging);
-            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if (!$isPicCustomPrice && $packagingId !== null && $jumlahPcs > 0) {
+                if (($pricing['harga_jual_per_pcs'] ?? 0) <= 0) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Harga jual produk belum ditetapkan.'])->withInput();
+                }
                 $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
@@ -815,6 +831,10 @@ class SalesController extends Controller
             DB::beginTransaction();
 
             $order = PesananKeluar::lockForUpdate()->findOrFail($id);
+            if ($this->paymentSummary($order)['paid'] > 0 && Auth::user()?->role !== 'PIC') {
+                DB::rollBack();
+                return response('Akses ditolak. Pesanan yang sudah menerima pembayaran hanya dapat dihapus oleh PIC.', 403);
+            }
 
             // Revert Stock Deduction sesuai jenis transaksi (Kemasan vs Curah)
             if ($order->packaging_id) {
@@ -959,4 +979,3 @@ class SalesController extends Controller
         return response()->json($beans);
     }
 }
-

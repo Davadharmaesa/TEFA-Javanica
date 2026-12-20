@@ -2,6 +2,7 @@
     $isMobile = $isMobile ?? false;
     $isCompleted = $order['status'] === 'Selesai' && ($order['pickup_status'] ?? 'Belum Diambil') === 'Sudah Diambil';
     $isFullySettled = strtolower($order['payment_status']) === 'lunas' && $isCompleted;
+    $hasPayment = ($order['paid_amount'] ?? 0) > 0;
     $isPic = Auth::check() && Auth::user()->role === 'PIC';
 @endphp
 
@@ -38,7 +39,7 @@
     <span class="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Tuntas</span>
 @endif
 
-@if(strtolower($order['payment_status']) !== 'lunas' || $isPic)
+@if($isPic)
     <a href="{{ route('sales.edit', $order['raw_id']) }}"
        class="{{ $isMobile ? 'flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8A6B4E] bg-[#8A6B4E]/5 hover:bg-[#8A6B4E]/10 rounded-lg transition-colors' : 'p-1.5 text-[#8A6B4E] hover:text-[#526B42] hover:bg-[#526B42]/10 rounded-md transition-colors' }}"
        title="Edit Pesanan">
@@ -47,7 +48,7 @@
     </a>
 @endif
 
-@if(!$isFullySettled || $isPic)
+@if(!$hasPayment || $isPic)
     <form action="{{ route('sales.destroy', $order['raw_id']) }}" method="POST" class="inline" onsubmit="return confirm('Batalkan pesanan ini?');">
         @csrf
         @method('DELETE')

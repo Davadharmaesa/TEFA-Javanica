@@ -75,7 +75,7 @@ class LogPekerjaApiController extends Controller
                 'jumlah' => $log->jumlah_kerja,
                 'satuan' => $log->komponenBiaya->satuan ?? '',
                 'total_upah' => $log->total_upah,
-                'waktu' => $log->created_at->format('d/m H:i'),
+                'waktu' => $log->created_at->copy()->timezone('Asia/Jakarta')->format('d/m H:i'),
             ];
         });
 

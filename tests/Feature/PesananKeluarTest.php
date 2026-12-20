@@ -7,12 +7,56 @@ use App\Models\RoastedBean;
 use App\Models\RoastedBeanStock;
 use App\Models\RoastingBatch;
 use App\Models\PesananKeluar;
+use App\Models\FinishedGood;
+use App\Models\GreenBean;
+use App\Models\HppCalculation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PesananKeluarTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function addProductPrice(User $user, RoastedBean $roastedBean, \App\Models\Packaging $packaging, int $price): void
+    {
+        $greenBean = GreenBean::create([
+            'nama_biji' => 'Green Bean Pricing ' . $roastedBean->id,
+            'asal_kopi' => 'Test',
+        ]);
+        $batch = RoastingBatch::create([
+            'kode_batch' => 'BATCH-PRICE-' . $roastedBean->id,
+            'user_id' => $user->id,
+            'green_bean_id' => $greenBean->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'profil_sangrai' => 'Medium',
+            'durasi_roasting' => 12,
+            'waktu_first_crack' => 8,
+            'waktu_development' => 90,
+            'durasi_pre_heating' => 5,
+            'suhu' => 205,
+            'berat_mentah_gudang' => 0,
+            'berat_mentah_sortasi' => 0,
+            'berat_matang_kotor' => 0,
+            'berat_matang_bersih' => 0,
+            'sisa_stok' => 0,
+            'persentase_susut' => 0,
+            'tanggal_roasting' => now()->toDateString(),
+            'status_batch' => 'completed',
+            'biaya_bahan_baku' => 0,
+        ]);
+        HppCalculation::create([
+            'roasting_batch_id' => $batch->id,
+            'packaging_id' => $packaging->id,
+            'hasil_kemasan_pcs' => 1,
+            'biaya_bahan_baku' => 0,
+            'biaya_listrik' => 0,
+            'biaya_penyusutan' => 0,
+            'biaya_gaji' => 0,
+            'biaya_kemasan' => 0,
+            'total_hpp' => $price,
+            'harga_jual_final' => $price,
+        ]);
+    }
 
     /**
      * Test that creating acompleted roasting batch automatically creates a roasted_bean_stock record.
@@ -370,8 +414,9 @@ class PesananKeluarTest extends TestCase
             'harga_satuan' => 2000,
             'stok_pcs' => 100,
         ]);
+        $this->addProductPrice($user, $roastedBean, $packaging, 30000);
 
-        // Harga per pcs default jika tidak ada HPP adalah round(harga_satuan * 10 * 1.5) = 2000 * 10 * 1.5 = 30000
+        // Harga jual final dari HPP adalah Rp 30.000 per pcs.
         // Skenario 1: Transaksi Lunas dengan jumlah 4 pcs => Total seharusnya 4 * 30.000 = 120.000
         $responseLunas = $this->actingAs($user)->post('/sales/store', [
             'customer_name' => 'Pelanggan Lunas Otomatis',
@@ -442,6 +487,12 @@ class PesananKeluarTest extends TestCase
             'kapasitas_gram' => 250,
             'harga_satuan' => 2000,
             'stok_pcs' => 100,
+        ]);
+        $this->addProductPrice($user, $roastedBean, $packaging, 30000);
+        FinishedGood::create([
+            'roasted_bean_id' => $roastedBean->id,
+            'packaging_id' => $packaging->id,
+            'stok_pcs' => 4,
         ]);
 
         $order = PesananKeluar::create([
@@ -586,6 +637,53 @@ class PesananKeluarTest extends TestCase
             'nama_pesanan' => 'Pembeli Stok Kosong',
         ]);
     }
+
+    public function test_operator_cannot_edit_or_delete_paid_orders_or_delete_green_bean_stock(): void
+    {
+        $operator = User::factory()->create(['role' => 'Operator']);
+        $roastedBean = RoastedBean::create([
+            'nama_kopi' => 'RB Operator Guard',
+            'bentuk_akhir' => 'Biji Utuh',
+            'total_stok' => 1000,
+            'satuan_dasar' => 'gram',
+        ]);
+        $order = PesananKeluar::create([
+            'user_id' => $operator->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'nama_pesanan' => 'Paid order',
+            'jumlah_gram_pesanan' => 500,
+            'harga_jual_pesanan' => 50000,
+            'tanggal_pesanan' => now()->toDateString(),
+            'total_pembayaran' => 50000,
+            'status_pembayaran' => 'lunas',
+            'status_pengiriman' => 'Diproses',
+            'nominal_dp' => 0,
+            'sisa_pembayaran' => 0,
+        ]);
+        $greenBean = \App\Models\GreenBean::create([
+            'nama_biji' => 'Green Bean Operator Guard',
+            'asal_kopi' => 'Test',
+        ]);
+        $stock = \App\Models\GreenBeanStock::create([
+            'green_bean_id' => $greenBean->id,
+            'stok_gram' => 1000,
+            'harga_beli' => 100000,
+            'tanggal_beli' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($operator)
+            ->get('/sales/' . $order->id . '/edit')
+            ->assertForbidden();
+
+        $this->actingAs($operator)
+            ->delete('/sales/' . $order->id)
+            ->assertForbidden();
+
+        $this->actingAs($operator)
+            ->delete('/inventory/green-bean/' . $stock->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('pesanan_keluar', ['id' => $order->id]);
+        $this->assertDatabaseHas('green_bean_stock', ['id' => $stock->id]);
+    }
 }
-
-

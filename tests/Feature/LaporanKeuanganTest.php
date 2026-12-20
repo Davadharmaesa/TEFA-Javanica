@@ -85,4 +85,52 @@ class LaporanKeuanganTest extends TestCase
         $response = $this->actingAs($user)->get('/reports'); 
         $response->assertStatus(200);
     }
+
+    public function test_cash_flow_includes_dp_even_when_payment_method_is_belum_bayar(): void
+    {
+        $user = User::factory()->create(['role' => 'PIC']);
+        $roastedBean = \App\Models\RoastedBean::create([
+            'nama_kopi' => 'Robusta DP Report',
+            'bentuk_akhir' => 'Bubuk',
+            'total_stok' => 0,
+        ]);
+
+        PesananKeluar::create([
+            'user_id' => $user->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'nama_pesanan' => 'Paid order',
+            'tipe_pesanan' => 'eksternal',
+            'jumlah_gram_pesanan' => 1000,
+            'harga_jual_pesanan' => 250000,
+            'total_pembayaran' => 250000,
+            'status_pembayaran' => 'lunas',
+            'status_pengiriman' => 'Selesai',
+            'metode_pembayaran' => 'lunas',
+            'nominal_dp' => 0,
+            'sisa_pembayaran' => 0,
+            'tanggal_pesanan' => '2026-10-10',
+        ]);
+
+        PesananKeluar::create([
+            'user_id' => $user->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'nama_pesanan' => 'DP order',
+            'tipe_pesanan' => 'eksternal',
+            'jumlah_gram_pesanan' => 1000,
+            'harga_jual_pesanan' => 500000,
+            'total_pembayaran' => 500000,
+            'status_pembayaran' => 'dp',
+            'status_pengiriman' => 'Diproses',
+            'metode_pembayaran' => 'belum_bayar',
+            'nominal_dp' => 300000,
+            'sisa_pembayaran' => 200000,
+            'tanggal_pesanan' => '2026-10-11',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/reports?start_date=2026-10-01&end_date=2026-10-31')
+            ->assertOk()
+            ->assertViewHas('totalDP', 300000.0)
+            ->assertViewHas('penerimaanPelanggan', 550000.0);
+    }
 }

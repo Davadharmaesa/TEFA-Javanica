@@ -21,9 +21,9 @@ class RoleMiddlewareWhiteboxTest extends TestCase
 
     /**
      * TC-WB-RBAC-001 (Path 1: Decision !auth()->check() == true)
-     * Menguji jika user belum login, request diarahkan (redirect) ke root '/'.
+     * Menguji jika user belum login, request diarahkan ke halaman '/login'.
      */
-    public function test_tc_wb_rbac_001_unauthenticated_user_redirects_to_root(): void
+    public function test_tc_wb_rbac_001_unauthenticated_user_redirects_to_login(): void
     {
         $middleware = new RoleMiddleware();
         $request = Request::create('/admin/dashboard', 'GET');
@@ -35,7 +35,7 @@ class RoleMiddlewareWhiteboxTest extends TestCase
             return response('Should not reach here');
         }, 'Admin');
 
-        $this->assertTrue($response->isRedirect(url('/')));
+        $this->assertTrue($response->isRedirect(route('login')));
     }
 
     /**
@@ -95,4 +95,3 @@ class RoleMiddlewareWhiteboxTest extends TestCase
         $this->assertEquals('Access Granted', $response->getContent());
     }
 }
-

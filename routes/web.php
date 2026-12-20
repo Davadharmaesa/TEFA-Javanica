@@ -14,6 +14,12 @@ Route::middleware(['prevent-back-history'])->group(function () {
             return redirect()->route('dashboard');
         }
         return view('login');
+    });
+    Route::get('/login', function () {
+        if (\Illuminate\Support\Facades\Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+        return view('login');
     })->name('login');
 });
 
@@ -58,7 +64,7 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             Route::get('/', [\App\Http\Controllers\InventoryController::class, 'index'])->name('index');
             Route::post('/green-bean', [\App\Http\Controllers\InventoryController::class, 'storeGreenBean'])->name('store-green-bean');
             Route::put('/green-bean/{id}', [\App\Http\Controllers\InventoryController::class, 'updateGreenBean'])->name('update-green-bean');
-            Route::delete('/green-bean/{id}', [\App\Http\Controllers\InventoryController::class, 'destroyGreenBean'])->name('destroy-green-bean');
+            Route::delete('/green-bean/{id}', [\App\Http\Controllers\InventoryController::class, 'destroyGreenBean'])->middleware('role:PIC')->name('destroy-green-bean');
 
             Route::post('/roasted-bean', [\App\Http\Controllers\InventoryController::class, 'storeRoastedBean'])->name('store-roasted-bean');
             Route::put('/roasted-bean/{id}', [\App\Http\Controllers\InventoryController::class, 'updateRoastedBean'])->name('update-roasted-bean');
@@ -78,8 +84,8 @@ Route::middleware(['auth', 'prevent-back-history'])->group(function () {
             Route::get('/create', [\App\Http\Controllers\SalesController::class, 'create'])->name('create');
             Route::post('/store', [\App\Http\Controllers\SalesController::class, 'store'])->name('store');
             Route::post('/{id}/payment', [\App\Http\Controllers\SalesController::class, 'addPayment'])->name('payment.store');
-            Route::get('/{id}/edit', [\App\Http\Controllers\SalesController::class, 'edit'])->name('edit');
-            Route::put('/{id}', [\App\Http\Controllers\SalesController::class, 'update'])->name('update');
+            Route::get('/{id}/edit', [\App\Http\Controllers\SalesController::class, 'edit'])->middleware('role:PIC')->name('edit');
+            Route::put('/{id}', [\App\Http\Controllers\SalesController::class, 'update'])->middleware('role:PIC')->name('update');
             Route::delete('/{id}', [\App\Http\Controllers\SalesController::class, 'destroy'])->name('destroy');
             Route::patch('/{id}/status', [\App\Http\Controllers\SalesController::class, 'updateStatus'])->name('update-status');
         });

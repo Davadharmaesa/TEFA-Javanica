@@ -137,7 +137,7 @@
                                 @endif
                             </td>
                             <td class="p-4 text-sm font-mono font-medium text-muted-foreground">
-                                {{ $user->created_at->format('d M Y - H:i') }}
+                                {{ $user->created_at->copy()->timezone('Asia/Jakarta')->format('d M Y - H:i') }}
                             </td>
                             <td class="p-4 text-center pr-6">
                                 <div class="flex items-center justify-center gap-2">
@@ -199,7 +199,7 @@
                     <div class="flex justify-between items-center text-xs border-t border-border/20 pt-2.5">
                         <div>
                             <p class="text-[10px] text-muted-foreground font-semibold">Terdaftar Sejak</p>
-                            <p class="text-[11px] font-mono text-foreground mt-0.5">{{ $user->created_at->format('d M Y - H:i') }}</p>
+                            <p class="text-[11px] font-mono text-foreground mt-0.5">{{ $user->created_at->copy()->timezone('Asia/Jakarta')->format('d M Y - H:i') }}</p>
                         </div>
                         <div class="flex items-center gap-2">
                             @if(auth()->id() === $user->id)
@@ -300,7 +300,13 @@
                                 </div>
                             </div>
                         </template>
-                        <template x-if="waStatus && !waStatus.qr">
+                        <template x-if="waStatus && waStatus.gatewayOffline">
+                            <div class="p-6 bg-red-500/10 border border-red-500/20 rounded-xl space-y-2">
+                                <p class="text-sm font-bold text-red-700">Gateway WhatsApp sedang offline.</p>
+                                <p class="text-xs text-muted-foreground">Permintaan status dihentikan agar tidak menghambat layanan lain. Gunakan Refresh Status untuk mencoba kembali.</p>
+                            </div>
+                        </template>
+                        <template x-if="waStatus && !waStatus.qr && !waStatus.gatewayOffline">
                             <div class="p-6 bg-muted/40 border border-border/60 rounded-xl space-y-2">
                                 <p class="text-sm font-bold text-muted-foreground">Menghubungkan ke server...</p>
                                 <p class="text-xs text-muted-foreground">QR code sedang di-generate di server gateway. Mohon tunggu sesaat.</p>
@@ -459,10 +465,12 @@
                     if (response.ok) {
                         this.waStatus = await response.json();
                     } else {
-                        this.waStatus = { isConnected: false, qr: null };
+                        this.waStatus = { isConnected: false, qr: null, gatewayOffline: true };
+                        this.stopWaPolling();
                     }
                 } catch (e) {
-                    this.waStatus = { isConnected: false, qr: null };
+                    this.waStatus = { isConnected: false, qr: null, gatewayOffline: true };
+                    this.stopWaPolling();
                 } finally {
                     this.waLoading = false;
                 }

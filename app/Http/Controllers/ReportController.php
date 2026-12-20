@@ -63,8 +63,8 @@ class ReportController extends Controller
         $totalLunas = (clone $transactions)->where('pesanan_keluar.status_pembayaran', 'lunas')->sum('pesanan_keluar.total_pembayaran');
 
         $totalDP = 0;
-        if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $totalDP = (clone $transactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
+        if (Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
+            $totalDP = (clone $transactions)->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
         }
 
         $totalSisaPiutang = 0;
@@ -126,7 +126,7 @@ class ReportController extends Controller
 
         $bebanListrik = (float) $totalListrik;
         $bebanPenyusutan = (float) $totalPenyusutan; // Penyusutan masuk di Laba Rugi
-        $totalBebanAdministrasi = $bebanListrik + $bebanPenyusutan;
+        $totalBebanAdministrasi = round($bebanListrik) + round($bebanPenyusutan);
 
         $jumlahBebanOperasi = $totalBebanPenjualan + $totalBebanAdministrasi;
 
@@ -153,8 +153,8 @@ class ReportController extends Controller
         });
         $priorLunas = (clone $priorTransactions)->where('status_pembayaran', 'lunas')->sum('total_pembayaran');
         $priorDP = 0;
-        if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $priorDP = (clone $priorTransactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
+        if (Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
+            $priorDP = (clone $priorTransactions)->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
         }
         $priorInflow = (float) ($priorLunas + $priorDP);
 

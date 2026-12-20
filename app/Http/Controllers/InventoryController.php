@@ -192,6 +192,8 @@ class InventoryController extends Controller
 
     public function destroyGreenBean($id)
     {
+        abort_unless(auth()->check() && auth()->user()->role === 'PIC', 403, 'Akses ditolak');
+
         $stock = \App\Models\GreenBeanStock::findOrFail($id);
         $greenBeanId = $stock->green_bean_id;
         $stock->delete();

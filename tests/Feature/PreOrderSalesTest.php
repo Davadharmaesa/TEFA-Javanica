@@ -220,7 +220,7 @@ class PreOrderSalesTest extends TestCase
             'satuan_dasar' => 'gram',
         ]);
 
-        RoastingBatch::create([
+        $batch = RoastingBatch::create([
             'kode_batch' => 'BATCH-SLS-003',
             'user_id' => $pic->id,
             'green_bean_id' => $greenBean->id,
@@ -248,6 +248,18 @@ class PreOrderSalesTest extends TestCase
             'kapasitas_gram' => 250,
             'harga_satuan' => 2500,
             'stok_pcs' => 10,
+        ]);
+        HppCalculation::create([
+            'roasting_batch_id' => $batch->id,
+            'packaging_id' => $packaging->id,
+            'hasil_kemasan_pcs' => 4,
+            'biaya_bahan_baku' => 100000,
+            'biaya_listrik' => 0,
+            'biaya_penyusutan' => 0,
+            'biaya_gaji' => 0,
+            'biaya_kemasan' => 10000,
+            'total_hpp' => 110000,
+            'harga_jual_final' => 35000,
         ]);
 
         FinishedGood::create([
@@ -396,7 +408,7 @@ class PreOrderSalesTest extends TestCase
             'satuan_dasar' => 'gram',
         ]);
 
-        RoastingBatch::create([
+        $batch = RoastingBatch::create([
             'kode_batch' => 'BATCH-SLS-005',
             'user_id' => $pic->id,
             'green_bean_id' => $greenBean->id,
@@ -424,6 +436,18 @@ class PreOrderSalesTest extends TestCase
             'kapasitas_gram' => 250,
             'harga_satuan' => 3000,
             'stok_pcs' => 50,
+        ]);
+        HppCalculation::create([
+            'roasting_batch_id' => $batch->id,
+            'packaging_id' => $packaging->id,
+            'hasil_kemasan_pcs' => 20,
+            'biaya_bahan_baku' => 500000,
+            'biaya_listrik' => 0,
+            'biaya_penyusutan' => 0,
+            'biaya_gaji' => 0,
+            'biaya_kemasan' => 0,
+            'total_hpp' => 500000,
+            'harga_jual_final' => 30000,
         ]);
 
         // Precondition: Terdapat stok Kopi Arabica 250g sebanyak 20 pcs
