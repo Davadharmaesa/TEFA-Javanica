@@ -234,7 +234,7 @@ class HppController extends Controller
             $sticker
         );
 
-        if ($validated['harga_jual_final'] < $hpp['hpp_per_pcs']) {
+        if ($validated['harga_jual_-final'] < $hpp['hpp_per_pcs']) {
             throw ValidationException::withMessages([
                 'harga_jual_final' => ['Harga jual tidak boleh di bawah HPP per pcs.'],
             ]);

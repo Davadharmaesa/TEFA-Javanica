@@ -56,7 +56,7 @@
 
     <!-- Summary Cards Dinamis -->
     <!-- Mode Laba Rugi Cards -->
-    <div x-show="activeReport === 'laba_rugi'" x-transition class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div x-cloak x-show="activeReport === 'laba_rugi'" x-transition class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Penjualan Bersih -->
         <div class="bg-card border border-border/40 rounded-2xl p-5 shadow-sm relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-1 bg-primary/70"></div>
@@ -129,7 +129,7 @@
     </div>
 
     <!-- Mode Arus Kas Cards -->
-    <div x-show="activeReport === 'arus_kas'" x-transition class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div x-cloak x-show="activeReport === 'arus_kas'" x-transition class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Kas Bersih Operasional -->
         <div class="bg-card border border-border/40 rounded-2xl p-5 shadow-sm relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-1 bg-primary/70"></div>
@@ -203,7 +203,7 @@
     <!-- ========================================================================= -->
     <!-- TAB 1: LAPORAN LABA & RUGI (FORMAT 4 KOLOM PERSIS GAMBAR CONTOH) -->
     <!-- ========================================================================= -->
-    <div x-show="activeReport === 'laba_rugi'" x-transition class="bg-card border border-border/50 rounded-2xl shadow-sm overflow-hidden">
+    <div x-cloak x-show="activeReport === 'laba_rugi'" x-transition class="bg-card border border-border/50 rounded-2xl shadow-sm overflow-hidden">
         
         <!-- Header Dokumen Formal -->
         <div class="text-center py-6 px-4 border-b border-border/40 bg-muted/20">
@@ -357,7 +357,7 @@
     <!-- ========================================================================= -->
     <!-- TAB 2: LAPORAN ARUS KAS (METODE LANGSUNG) -->
     <!-- ========================================================================= -->
-    <div x-show="activeReport === 'arus_kas'" x-transition class="bg-card border border-border/50 rounded-2xl shadow-sm overflow-hidden">
+    <div x-cloak x-show="activeReport === 'arus_kas'" x-transition class="bg-card border border-border/50 rounded-2xl shadow-sm overflow-hidden">
         
         <!-- Header Dokumen Formal -->
         <div class="text-center py-6 px-4 border-b border-border/40 bg-muted/20 flex flex-col items-center justify-center relative">
@@ -407,8 +407,8 @@
                         <td class="py-2.5 px-6 pl-10 text-foreground">
                             Penerimaan dari pelanggan
                             <div x-show="showDetails" x-transition class="text-xs text-muted-foreground mt-1.5 space-y-1 pl-3 border-l-2 border-primary/50">
-                                <div>• Penjualan Kopi Lunas: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalLunas, 0, ',', '.') }}</span></div>
-                                <div>• Pembayaran Uang Muka (DP): <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalDP, 0, ',', '.') }}</span></div>
+                                <div>• Pembayaran Lunas/Pelunasan: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalLunas, 0, ',', '.') }}</span></div>
+                                <div>• DP dan Cicilan: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalDP, 0, ',', '.') }}</span></div>
                             </div>
                         </td>
                         <td class="py-2.5 px-6 text-right font-mono font-medium text-foreground align-top">

@@ -60,21 +60,29 @@ class ReportController extends Controller
 
         // Akrual: Total seluruh transaksi penjualan di periode ini
         $penjualanKotor = (float) (clone $transactions)->sum('total_pembayaran');
-        // Kas: Pembayaran lunas, DP, dan cicilan sesuai tanggal pembayaran aktual (+ fallback pesanan lama)
-        $payments = PesananPembayaran::whereBetween('tanggal_bayar', [$start, $end])->get();
-        $paidLunas = (float) $payments->whereIn('jenis', ['lunas', 'pelunasan'])->sum('nominal');
-        $paidDP = (float) $payments->whereIn('jenis', ['dp', 'cicilan'])->sum('nominal');
+        // Cash receipts follow the payment date; revenue remains grouped by order date.
+        $periodPayments = PesananPembayaran::whereBetween('tanggal_bayar', [$start, $end]);
+        $totalLunas = (float) (clone $periodPayments)
+            ->whereIn('jenis_pembayaran', ['lunas', 'pelunasan'])
+            ->sum('nominal');
+        $totalDP = (float) (clone $periodPayments)
+            ->whereIn('jenis_pembayaran', ['dp', 'cicilan'])
+            ->sum('nominal');
 
-        $legacyTransactions = (clone $transactions)->whereDoesntHave('pembayarans');
-        $legacyLunas = (float) (clone $legacyTransactions)->where('pesanan_keluar.status_pembayaran', 'lunas')->sum('pesanan_keluar.total_pembayaran');
-
-        $legacyDP = 0.0;
-        if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $legacyDP = (float) (clone $legacyTransactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
-        }
-
-        $totalLunas = $paidLunas + $legacyLunas;
-        $totalDP = $paidDP + $legacyDP;
+        // Legacy fallback covers imported/test orders without ledger rows; migrated orders are backfilled.
+        $legacyReceipts = PesananKeluar::whereDoesntHave('payments')->where(function ($query) use ($start, $end) {
+            $query->whereBetween('tanggal_pesanan', [$start, $end])
+                ->orWhere(function ($subQuery) use ($start, $end) {
+                    $subQuery->whereNull('tanggal_pesanan')
+                        ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+                });
+        });
+        $totalLunas += (float) (clone $legacyReceipts)
+            ->where('status_pembayaran', 'lunas')
+            ->sum('total_pembayaran');
+        $totalDP += (float) (clone $legacyReceipts)
+            ->where('status_pembayaran', '!=', 'lunas')
+            ->sum('nominal_dp');
 
         $totalSisaPiutang = 0;
         if (Schema::hasColumn('pesanan_keluar', 'sisa_pembayaran')) {
@@ -135,7 +143,7 @@ class ReportController extends Controller
 
         $bebanListrik = (float) $totalListrik;
         $bebanPenyusutan = (float) $totalPenyusutan; // Penyusutan masuk di Laba Rugi
-        $totalBebanAdministrasi = $bebanListrik + $bebanPenyusutan;
+        $totalBebanAdministrasi = round($bebanListrik) + round($bebanPenyusutan);
 
         $jumlahBebanOperasi = $totalBebanPenjualan + $totalBebanAdministrasi;
 
@@ -153,21 +161,21 @@ class ReportController extends Controller
         $kenaikanKas = $kasBersihOperasional;
 
         // Saldo Kas Awal: Akumulasi kas sebelum tanggal $start
-        $priorTransactions = PesananKeluar::where(function ($q) use ($start) {
-            $q->where('tanggal_pesanan', '<', $start)
-              ->orWhere(function ($sub) use ($start) {
-                  $sub->whereNull('tanggal_pesanan')
-                      ->where('created_at', '<', $start . ' 00:00:00');
-              });
+        $priorPayments = PesananPembayaran::where('tanggal_bayar', '<', $start)->sum('nominal');
+        $priorLegacyReceipts = PesananKeluar::whereDoesntHave('payments')->where(function ($query) use ($start) {
+            $query->where('tanggal_pesanan', '<', $start)
+                ->orWhere(function ($subQuery) use ($start) {
+                    $subQuery->whereNull('tanggal_pesanan')
+                        ->where('created_at', '<', $start . ' 00:00:00');
+                });
         });
-        $priorPaid = (float) PesananPembayaran::where('tanggal_bayar', '<', $start)->sum('nominal');
-        $legacyPrior = (clone $priorTransactions)->whereDoesntHave('pembayarans');
-        $priorLunas = (float) (clone $legacyPrior)->where('status_pembayaran', 'lunas')->sum('total_pembayaran');
-        $priorDP = 0.0;
-        if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $priorDP = (float) (clone $legacyPrior)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
-        }
-        $priorInflow = (float) ($priorPaid + $priorLunas + $priorDP);
+        $priorLegacyLunas = (clone $priorLegacyReceipts)
+            ->where('status_pembayaran', 'lunas')
+            ->sum('total_pembayaran');
+        $priorLegacyDp = (clone $priorLegacyReceipts)
+            ->where('status_pembayaran', '!=', 'lunas')
+            ->sum('nominal_dp');
+        $priorInflow = (float) ($priorPayments + $priorLegacyLunas + $priorLegacyDp);
 
         $priorGB = GreenBeanStock::where(function ($q) use ($start) {
             $q->where('tanggal_beli', '<', $start)
@@ -203,8 +211,8 @@ class ReportController extends Controller
             'penerimaan_pelanggan' => [
                 'total' => $penerimaanPelanggan,
                 'rincian' => [
-                    'Penjualan Lunas' => $totalLunas,
-                    'Pembayaran Uang Muka (DP)' => $totalDP,
+                    'Pembayaran Lunas/Pelunasan' => $totalLunas,
+                    'DP dan Cicilan' => $totalDP,
                 ]
             ],
             'pembayaran_pemasok' => [

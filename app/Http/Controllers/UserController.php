@@ -113,14 +113,14 @@ class UserController extends Controller
             $response = \Illuminate\Support\Facades\Http::withHeaders(array_filter([
                 'X-API-KEY' => $apiKey,
                 'apikey' => $apiKey,
-            ]))->timeout(3)->get("{$url}/status");
+            ]))->connectTimeout(1)->timeout(2)->get("{$url}/status");
 
             if ($response->successful()) {
                 return response()->json($response->json());
             }
             return response()->json(['success' => false, 'error' => 'Gagal mengambil status dari Gateway'], 502);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'error' => 'Gateway tidak merespon (Offline)'], 504);
+            return response()->json(['success' => false, 'error' => 'Gateway tidak merespon (Offline)'], 503);
         }
     }
 
@@ -136,14 +136,14 @@ class UserController extends Controller
             $response = \Illuminate\Support\Facades\Http::withHeaders(array_filter([
                 'X-API-KEY' => $apiKey,
                 'apikey' => $apiKey,
-            ]))->timeout(5)->post("{$url}/logout");
+            ]))->connectTimeout(1)->timeout(2)->post("{$url}/logout");
 
             if ($response->successful()) {
                 return response()->json($response->json());
             }
             return response()->json(['success' => false, 'error' => 'Gagal melakukan logout pada Gateway'], 502);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'error' => 'Gateway tidak merespon (Offline)'], 504);
+            return response()->json(['success' => false, 'error' => 'Gateway tidak merespon (Offline)'], 503);
         }
     }
 }

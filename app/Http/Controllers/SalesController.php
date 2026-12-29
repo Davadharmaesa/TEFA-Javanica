@@ -8,8 +8,7 @@ use App\Models\RoastingBatch;
 use App\Models\PesananKeluar;
 use App\Models\RoastedBeanStock;
 use App\Models\Packaging;
-use App\Models\PesananPembayaran;
-use App\Models\PesananStokLog;
+use App\Services\RoastedBeanStockService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -43,7 +42,7 @@ class SalesController extends Controller
             }
 
             return [
-                'id' => 'PO-OUT-' . str_pad($order->id, 3, '0', STR_PAD_LEFT),
+                'id' => (($order->tipe_pesanan ?? 'eksternal') === 'internal' ? 'PO-IN-' : 'PO-OUT-') . str_pad($order->id, 3, '0', STR_PAD_LEFT),
                 'raw_id' => $order->id,
                 'customer_name' => $order->nama_pesanan,
                 'item' => $itemName,
@@ -63,12 +62,12 @@ class SalesController extends Controller
         };
 
         // Query separately to paginate in database level
-        $internalQuery = PesananKeluar::with(['roastedBean', 'packaging'])
+        $internalQuery = PesananKeluar::with(['roastedBean', 'packaging', 'payments'])
             ->where('tipe_pesanan', 'internal')
             ->orderBy('created_at', 'desc')
             ->paginate(10, ['*'], 'page_internal');
 
-        $externalQuery = PesananKeluar::with(['roastedBean', 'packaging'])
+        $externalQuery = PesananKeluar::with(['roastedBean', 'packaging', 'payments'])
             ->where(function($query) {
                 $query->where('tipe_pesanan', 'eksternal')
                       ->orWhereNull('tipe_pesanan');
@@ -89,7 +88,7 @@ class SalesController extends Controller
 
         // Data untuk Tab Kasir Timbangan Dinamis
         $roastedBeans = RoastedBean::withSum('stocks as stok_tersedia', 'stok_gram')->get();
-        $kasirHistory = PesananKeluar::with(['roastedBean', 'user'])
+        $kasirHistory = PesananKeluar::with(['roastedBean', 'user', 'payments'])
             ->orderBy('id', 'desc')
             ->take(20)
             ->get();
@@ -141,184 +140,21 @@ class SalesController extends Controller
     }
 
     /**
-     * Record initial payment ledger entry for cash/DP orders so cashflow reports track payment dates accurately.
-     */
-    private function syncInitialPaymentLedger(PesananKeluar $order, string $statusPembayaran, int $total, int $nominalDp): void
-    {
-        if ($statusPembayaran === 'lunas' && $total > 0) {
-            PesananPembayaran::create([
-                'pesanan_keluar_id' => $order->id,
-                'nominal' => $total,
-                'tanggal_bayar' => $order->tanggal_pesanan?->toDateString() ?? date('Y-m-d'),
-                'jenis' => 'lunas',
-            ]);
-        } elseif ($nominalDp > 0) {
-            PesananPembayaran::create([
-                'pesanan_keluar_id' => $order->id,
-                'nominal' => $nominalDp,
-                'tanggal_bayar' => $order->tanggal_bayar_dp?->toDateString()
-                    ?? $order->tanggal_pesanan?->toDateString()
-                    ?? date('Y-m-d'),
-                'jenis' => 'dp',
-            ]);
-        }
-    }
-
-    /**
      * Deduct bulk roasted coffee FIFO across RoastingBatch (berat_matang_bersih & sisa_stok),
      * RoastedBeanStock, and master RoastedBean->total_stok. Must be called inside DB::transaction.
      */
-    private function deductBulkRoastedStock(RoastedBean $roastedBean, int $grams, bool $allowBackorder = false, ?PesananKeluar $order = null): void
+    private function deductBulkRoastedStock(RoastedBean $roastedBean, int $grams): array
     {
-        $batches = RoastingBatch::where('roasted_bean_id', $roastedBean->id)
-            ->where('status_batch', 'completed')
-            ->where(function ($q) {
-                $q->where('sisa_stok', '>', 0)
-                    ->orWhere(function ($sub) {
-                        $sub->whereNull('sisa_stok')
-                            ->where('berat_matang_bersih', '>', 0);
-                    })
-                    ->orWhere('berat_matang_bersih', '>', 0);
-            })
-            ->orderBy('tanggal_roasting', 'asc')
-            ->orderBy('id', 'asc')
-            ->lockForUpdate()
-            ->get();
-
-        $remainingToDeductBatches = $grams;
-        foreach ($batches as $batch) {
-            if ($remainingToDeductBatches <= 0) {
-                break;
-            }
-
-            $batchStokGram = $batch->sisa_stok !== null
-                ? (int) $batch->sisa_stok
-                : (int) round($batch->berat_matang_bersih * 1000);
-            if ($batchStokGram <= 0) {
-                $batchStokGram = (int) round($batch->berat_matang_bersih * 1000);
-            }
-            if ($batchStokGram <= 0) {
-                continue;
-            }
-
-            $newBatchStokGram = max(0, $batchStokGram - $remainingToDeductBatches);
-            $taken = $batchStokGram - $newBatchStokGram;
-            $batch->sisa_stok = $newBatchStokGram;
-            $batch->berat_matang_bersih = round($newBatchStokGram / 1000, 4);
-            $batch->save();
-            $remainingToDeductBatches -= $taken;
-
-            if ($order && $taken > 0) {
-                PesananStokLog::create([
-                    'pesanan_keluar_id' => $order->id,
-                    'roasting_batch_id' => $batch->id,
-                    'gram_diambil' => $taken,
-                ]);
-            }
-        }
-
-        $stocks = RoastedBeanStock::where('roasted_bean_id', $roastedBean->id)
-            ->where('stok_gram', '>', 0)
-            ->orderBy('tanggal_roasting', 'asc')
-            ->orderBy('id', 'asc')
-            ->lockForUpdate()
-            ->get();
-
-        $remainingToDeductStocks = $grams;
-        foreach ($stocks as $stock) {
-            if ($remainingToDeductStocks <= 0) {
-                break;
-            }
-            $takenStock = min((int) $stock->stok_gram, $remainingToDeductStocks);
-            $stock->stok_gram -= $takenStock;
-            $stock->save();
-            $remainingToDeductStocks -= $takenStock;
-
-            if ($order && $takenStock > 0) {
-                PesananStokLog::create([
-                    'pesanan_keluar_id' => $order->id,
-                    'roasted_bean_stock_id' => $stock->id,
-                    'gram_diambil' => $takenStock,
-                ]);
-            }
-        }
-
-        $roastedBean->total_stok = $allowBackorder
-            ? ((int) $roastedBean->total_stok - $grams)
-            : max(0, (int) $roastedBean->total_stok - $grams);
-        $roastedBean->save();
+        return app(RoastedBeanStockService::class)->deduct($roastedBean, $grams);
     }
 
     /**
-     * Restore bulk roasted coffee onto master RoastedBean and exact deducted
-     * RoastedBeanStock / RoastingBatch rows (falling back only for legacy untracked orders).
+     * Restore bulk roasted coffee onto master RoastedBean, RoastedBeanStock,
+     * and latest completed RoastingBatch (both sisa_stok & berat_matang_bersih).
      */
-    private function restoreBulkRoastedStock(int $roastedBeanId, int $grams, ?PesananKeluar $order = null): void
+    private function restoreBulkRoastedStock(PesananKeluar $order, int $grams): void
     {
-        $roastedBean = RoastedBean::lockForUpdate()->find($roastedBeanId);
-        if ($roastedBean) {
-            $roastedBean->total_stok += $grams;
-            $roastedBean->save();
-        }
-
-        if ($order && $order->bulk_stock_tracked) {
-            $logs = $order->stokLogs()->lockForUpdate()->get();
-            foreach ($logs as $log) {
-                if ($log->roasted_bean_stock_id) {
-                    $stock = RoastedBeanStock::lockForUpdate()->find($log->roasted_bean_stock_id);
-                    if ($stock) {
-                        $stock->stok_gram += (int) $log->gram_diambil;
-                        $stock->save();
-                    }
-                }
-
-                if ($log->roasting_batch_id) {
-                    $batch = RoastingBatch::lockForUpdate()->find($log->roasting_batch_id);
-                    if ($batch) {
-                        $currentSisa = $batch->sisa_stok !== null
-                            ? (int) $batch->sisa_stok
-                            : (int) round($batch->berat_matang_bersih * 1000);
-                        $newSisa = $currentSisa + (int) $log->gram_diambil;
-                        $batch->sisa_stok = $newSisa;
-                        $batch->berat_matang_bersih = round($newSisa / 1000, 4);
-                        $batch->save();
-                    }
-                }
-            }
-            $order->stokLogs()->delete();
-            return;
-        }
-
-        $latestStock = RoastedBeanStock::where('roasted_bean_id', $roastedBeanId)
-            ->latest('tanggal_roasting')
-            ->lockForUpdate()
-            ->first();
-        if ($latestStock) {
-            $latestStock->stok_gram += $grams;
-            $latestStock->save();
-        } else {
-            RoastedBeanStock::create([
-                'roasted_bean_id' => $roastedBeanId,
-                'stok_gram' => $grams,
-                'harga_roasting' => 0,
-                'tanggal_roasting' => now()->toDateString(),
-            ]);
-        }
-
-        $latestBatch = RoastingBatch::where('roasted_bean_id', $roastedBeanId)
-            ->where('status_batch', 'completed')
-            ->latest('tanggal_roasting')
-            ->lockForUpdate()
-            ->first();
-        if ($latestBatch) {
-            $currentSisa = $latestBatch->sisa_stok !== null
-                ? (int) $latestBatch->sisa_stok
-                : (int) round($latestBatch->berat_matang_bersih * 1000);
-            $newSisa = $currentSisa + $grams;
-            $latestBatch->sisa_stok = $newSisa;
-            $latestBatch->berat_matang_bersih = round($newSisa / 1000, 4);
-            $latestBatch->save();
-        }
+        app(RoastedBeanStockService::class)->restore($order, $grams);
     }
 
     /**
@@ -344,35 +180,30 @@ class SalesController extends Controller
      * Show the form for creating a new Pre-Order
      */
     private function calculateProductPricing(int $roastedBeanId, ?Packaging $packaging): array
-{
-    if (!$packaging || $packaging->kapasitas_gram <= 0) {
+    {
+        if (!$packaging || $packaging->kapasitas_gram <= 0) {
+            return [
+                'hpp_per_pcs' => 0,
+                'harga_jual_per_pcs' => 0,
+            ];
+        }
+
+        $latestHpp = \App\Models\HppCalculation::whereHas('roastingBatch', function ($query) use ($roastedBeanId) {
+            $query->where('roasted_bean_id', $roastedBeanId);
+        })->where('packaging_id', $packaging->id)->latest()->first();
+
+        if ($latestHpp && $latestHpp->hasil_kemasan_pcs > 0) {
+            return [
+                'hpp_per_pcs' => round($latestHpp->total_hpp / $latestHpp->hasil_kemasan_pcs),
+                'harga_jual_per_pcs' => (float) ($latestHpp->harga_jual_final ?? 0),
+            ];
+        }
+
         return [
             'hpp_per_pcs' => 0,
-            'harga_jual_per_pcs' => 0
+            'harga_jual_per_pcs' => 0,
         ];
     }
-
-    $latestHpp = \App\Models\HppCalculation::whereHas('roastingBatch', function ($query) use ($roastedBeanId) {
-        $query->where('roasted_bean_id', $roastedBeanId);
-    })->where('packaging_id', $packaging->id)->latest()->first();
-
-    if ($latestHpp && $latestHpp->hasil_kemasan_pcs > 0) {
-        $hppPerPcs = round(
-            $latestHpp->total_hpp / $latestHpp->hasil_kemasan_pcs
-        );
-
-        $hargaJualFinal = (float) ($latestHpp->harga_jual_final ?? 0);
-    } else {
-        // Strict mode: belum ada HPP & harga jual final dari PIC
-        $hppPerPcs = 0;
-        $hargaJualFinal = 0;
-    }
-
-    return [
-        'hpp_per_pcs' => $hppPerPcs,
-        'harga_jual_per_pcs' => $hargaJualFinal,
-    ];
-}
 
     public function create()
     {
@@ -438,7 +269,7 @@ class SalesController extends Controller
                 ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
                 : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
-            if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if ($pcs > 0) {
                 $request->merge([
                     'harga_jual_pesanan' => $pcs * $pricing['harga_jual_per_pcs'],
                 ]);
@@ -477,6 +308,11 @@ class SalesController extends Controller
                 $finishedGood = $resolved['finished_good'];
                 $packaging = $resolved['packaging'];
 
+                if (!$packaging) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Produk atau kemasan yang dipilih tidak valid.'])->withInput();
+                }
+
                 if ($finishedGood) {
                     $stokTersedia = (int) $finishedGood->stok_pcs;
                     if ($stokTersedia <= 0) {
@@ -505,7 +341,11 @@ class SalesController extends Controller
                 DB::rollBack();
                 return back()->withErrors(['finished_good_id' => 'Produk ini belum dapat dijual karena Harga Jual Final belum ditetapkan oleh PIC di Kalkulator HPP.'])->withInput();
             }
-            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if (!$isPicCustomPrice && $packagingId !== null && $jumlahPcs > 0) {
+                if (($pricing['harga_jual_per_pcs'] ?? 0) <= 0) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Harga jual produk belum ditetapkan.'])->withInput();
+                }
                 $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
@@ -513,6 +353,12 @@ class SalesController extends Controller
             if (!empty($finishedGood) && $jumlahPcs > 0) {
                 $finishedGood->stok_pcs = $finishedGood->stok_pcs - $jumlahPcs;
                 $finishedGood->save();
+            }
+
+            // Hanya potong stok kopi curah jika penjualan tidak menggunakan FinishedGood
+            $stockMovements = [];
+            if (is_null($packagingId)) {
+                $stockMovements = $this->deductBulkRoastedStock($roastedBean, $requestedGram);
             }
 
             // Prepare payment
@@ -556,15 +402,20 @@ class SalesController extends Controller
                 'batas_waktu_pembayaran' => $validated['batas_waktu_pembayaran'] ?? null,
                 'status_pengambilan' => $normalizedStatuses['status_pengambilan'],
                 'tipe_pesanan'       => $validated['tipe_pesanan'] ?? 'eksternal',
-                'bulk_stock_tracked' => is_null($packagingId),
             ]);
 
-            // Hanya potong stok kopi curah jika penjualan tidak menggunakan FinishedGood
-            if (is_null($packagingId)) {
-                $this->deductBulkRoastedStock($roastedBean, $requestedGram, true, $order);
+            foreach ($stockMovements as $movement) {
+                $order->stockMovements()->create($movement);
             }
 
-            $this->syncInitialPaymentLedger($order, $statusPembayaran, (int) $total, (int) $nominalDp);
+            $received = $statusPembayaran === 'lunas' ? (int) $total : (int) $nominalDp;
+            if ($received > 0) {
+                $order->payments()->create([
+                    'nominal' => $received,
+                    'tanggal_bayar' => $validated['tanggal_bayar_dp'] ?? now()->toDateString(),
+                    'jenis_pembayaran' => $statusPembayaran === 'lunas' ? 'lunas' : 'dp',
+                ]);
+            }
 
             DB::commit();
 
@@ -584,43 +435,37 @@ class SalesController extends Controller
             'tanggal_bayar' => 'required|date',
         ]);
 
-        $order = PesananKeluar::findOrFail($id);
-        $summary = $this->paymentSummary($order);
+        return DB::transaction(function () use ($id, $validated) {
+            $order = PesananKeluar::lockForUpdate()->findOrFail($id);
+            $summary = $this->paymentSummary($order);
 
-        if ($summary['remaining'] <= 0) {
-            return back()->withErrors(['nominal' => 'Pesanan ini sudah lunas.']);
-        }
+            if ($summary['remaining'] <= 0) {
+                return back()->withErrors(['nominal' => 'Pesanan ini sudah lunas.']);
+            }
+            if ($order->batas_waktu_pembayaran && $validated['tanggal_bayar'] > $order->batas_waktu_pembayaran->toDateString()) {
+                return back()->withErrors(['tanggal_bayar' => 'Tanggal pembayaran melewati batas waktu pembayaran.']);
+            }
+            if ($validated['nominal'] > $summary['remaining']) {
+                return back()->withErrors(['nominal' => 'Nominal pembayaran melebihi sisa pembayaran.']);
+            }
 
-        if ($order->batas_waktu_pembayaran && $validated['tanggal_bayar'] > $order->batas_waktu_pembayaran->toDateString()) {
-            return back()->withErrors(['tanggal_bayar' => 'Tanggal pembayaran melewati batas waktu pembayaran.']);
-        }
-
-        if ($validated['nominal'] > $summary['remaining']) {
-            return back()->withErrors(['nominal' => 'Nominal pembayaran melebihi sisa pembayaran.']);
-        }
-
-        $paid = $summary['paid'] + $validated['nominal'];
-        $remaining = $summary['total'] - $paid;
-
-        DB::transaction(function () use ($order, $validated, $paid, $remaining) {
-            if ($order->pembayarans()->count() === 0 && (int) ($order->nominal_dp ?? 0) > 0) {
-                PesananPembayaran::create([
-                    'pesanan_keluar_id' => $order->id,
-                    'nominal' => (int) $order->nominal_dp,
+            if ($order->payments()->count() === 0 && $summary['paid'] > 0) {
+                $order->payments()->create([
+                    'nominal' => $summary['paid'],
                     'tanggal_bayar' => $order->tanggal_bayar_dp?->toDateString()
                         ?? $order->tanggal_pesanan?->toDateString()
-                        ?? now()->toDateString(),
-                    'jenis' => 'dp',
+                        ?? $order->created_at->toDateString(),
+                    'jenis_pembayaran' => 'dp',
                 ]);
             }
 
-            PesananPembayaran::create([
-                'pesanan_keluar_id' => $order->id,
-                'nominal' => (int) $validated['nominal'],
+            $paid = $summary['paid'] + $validated['nominal'];
+            $remaining = $summary['total'] - $paid;
+            $order->payments()->create([
+                'nominal' => $validated['nominal'],
                 'tanggal_bayar' => $validated['tanggal_bayar'],
-                'jenis' => $remaining === 0 ? 'pelunasan' : 'cicilan',
+                'jenis_pembayaran' => $remaining === 0 ? 'pelunasan' : 'cicilan',
             ]);
-
             $order->update([
                 'nominal_dp' => $paid,
                 'sisa_pembayaran' => $remaining,
@@ -629,17 +474,22 @@ class SalesController extends Controller
                 'tanggal_bayar_dp' => $order->tanggal_bayar_dp ?? $validated['tanggal_bayar'],
                 'tanggal_pelunasan' => $remaining === 0 ? $validated['tanggal_bayar'] : null,
             ]);
-        });
 
-        return back()->with('success', 'Pembayaran berhasil ditambahkan.');
+            return back()->with('success', 'Pembayaran berhasil ditambahkan.');
+        });
     }
 
     private function paymentSummary(PesananKeluar $order): array
     {
         $total = (int) ($order->total_pembayaran ?: $order->harga_jual_pesanan);
-        $paid = strtolower((string) $order->status_pembayaran) === 'lunas'
-            ? $total
-            : min($total, (int) ($order->nominal_dp ?? 0));
+        $payments = $order->relationLoaded('payments')
+            ? $order->payments
+            : $order->payments()->get();
+        $paid = $payments->isNotEmpty()
+            ? min($total, (int) $payments->sum('nominal'))
+            : (strtolower((string) $order->status_pembayaran) === 'lunas'
+                ? $total
+                : min($total, (int) ($order->nominal_dp ?? 0)));
         $remaining = max(0, $total - $paid);
 
         return [
@@ -655,13 +505,11 @@ class SalesController extends Controller
      */
     public function edit($id)
     {
+        abort_unless(Auth::check() && Auth::user()->role === 'PIC', 403, 'Akses ditolak');
+
         $order = PesananKeluar::findOrFail($id);
-
-        if (in_array(strtolower((string) $order->status_pembayaran), ['lunas', 'dp']) && (!Auth::check() || Auth::user()->role !== 'PIC')) {
-            abort(403, 'Akses Ditolak. Transaksi yang sudah dibayar (Lunas/DP) hanya dapat diubah oleh PIC.');
-        }
-
         $finishedGoods = \App\Models\FinishedGood::with(['roastedBean', 'packaging'])->get();
+        $paymentSummary = $this->paymentSummary($order);
         
         if ($finishedGoods->isEmpty()) {
             $beans = RoastedBean::all();
@@ -722,7 +570,7 @@ class SalesController extends Controller
             })->filter()->values();
         }
 
-        return view('sales.edit', compact('order', 'finishedGoods'));
+        return view('sales.edit', compact('order', 'finishedGoods', 'paymentSummary'));
     }
 
     /**
@@ -730,6 +578,8 @@ class SalesController extends Controller
      */
     public function update(Request $request, $id)
     {
+        abort_unless(Auth::check() && Auth::user()->role === 'PIC', 403, 'Akses ditolak');
+
         $isPicCustomPrice = Auth::check() && Auth::user()->role === 'PIC' && $request->boolean('is_custom_price');
 
         if (!$isPicCustomPrice && $request->filled('finished_good_id') && $request->filled('jumlah_pcs')) {
@@ -742,7 +592,7 @@ class SalesController extends Controller
                 ? $this->calculateProductPricing($previewResolved['roasted_bean_id'], $previewResolved['packaging'])
                 : ['hpp_per_pcs' => 0, 'harga_jual_per_pcs' => 0];
             $pcs = (int) $request->input('jumlah_pcs');
-            if ($pcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if ($pcs > 0) {
                 $request->merge([
                     'harga_jual_pesanan' => $pcs * $pricing['harga_jual_per_pcs'],
                 ]);
@@ -770,18 +620,19 @@ class SalesController extends Controller
             DB::beginTransaction();
 
             $order = PesananKeluar::lockForUpdate()->findOrFail($id);
-
-            if (in_array(strtolower((string) $order->status_pembayaran), ['lunas', 'dp']) && (!Auth::check() || Auth::user()->role !== 'PIC')) {
-                DB::rollBack();
-                abort(403, 'Akses Ditolak. Transaksi yang sudah dibayar (Lunas/DP) hanya dapat dibatalkan oleh PIC.');
-            }
-
             // SECURITY: Prevent cashier from modifying Lunas/DP orders
             if (in_array(strtolower($order->status_pembayaran), ['lunas', 'dp'])) {
                 if (!Auth::check() || Auth::user()->role !== 'PIC') {
                     DB::rollBack();
                     return back()->withErrors(['error' => 'Akses Ditolak. Transaksi yang sudah dibayar (Lunas/DP) tidak boleh diubah oleh Kasir. Silakan hubungi PIC/Manajer.'])->withInput();
                 }
+            }
+
+            if (!$order->packaging_id && !$order->stockMovements()->exists()) {
+                DB::rollBack();
+                return back()->withErrors([
+                    'error' => 'Pesanan curah lama tidak memiliki catatan alokasi FIFO, sehingga tidak dapat diedit otomatis. Lakukan rekonsiliasi stok terlebih dahulu.',
+                ])->withInput();
             }
 
             // 1. REVERT OLD STOCK DEDUCTION
@@ -801,7 +652,7 @@ class SalesController extends Controller
                     ]);
                 }
             } else {
-                $this->restoreBulkRoastedStock((int) $order->roasted_bean_id, (int) $order->jumlah_gram_pesanan, $order);
+                $this->restoreBulkRoastedStock($order, (int) $order->jumlah_gram_pesanan);
             }
 
             // 2. APPLY NEW STOCK DEDUCTION
@@ -815,6 +666,11 @@ class SalesController extends Controller
                 $resolved = $this->resolveFinishedGoodSelection($validated['finished_good_id'], $roastedBean->id, true);
                 $finishedGood = $resolved['finished_good'];
                 $packaging = $resolved['packaging'];
+
+                if (!$packaging) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Produk atau kemasan yang dipilih tidak valid.'])->withInput();
+                }
 
                 if ($finishedGood) {
                     $stokTersedia = (int) $finishedGood->stok_pcs;
@@ -844,31 +700,52 @@ class SalesController extends Controller
             }
 
             // Hanya potong stok curah jika tidak menggunakan FinishedGood
+            $stockMovements = [];
             if (is_null($packagingId)) {
-                $this->deductBulkRoastedStock($roastedBean, $requestedGram, true, $order);
+                $stockMovements = $this->deductBulkRoastedStock($roastedBean, $requestedGram);
             }
 
             // Automatic transaction total calculation based on product pricing (unless PIC sets custom price)
             $pricing = $this->calculateProductPricing($roastedBean->id, $packaging);
-            if (!$isPicCustomPrice && $jumlahPcs > 0 && ($pricing['harga_jual_per_pcs'] ?? 0) > 0) {
+            if (!$isPicCustomPrice && $packagingId !== null && $jumlahPcs > 0) {
+                if (($pricing['harga_jual_per_pcs'] ?? 0) <= 0) {
+                    DB::rollBack();
+                    return back()->withErrors(['finished_good_id' => 'Harga jual produk belum ditetapkan.'])->withInput();
+                }
                 $validated['harga_jual_pesanan'] = $jumlahPcs * $pricing['harga_jual_per_pcs'];
             }
 
-            // Prepare payment
             $total = $validated['harga_jual_pesanan'];
-            $rawMetode = $validated['metode_pembayaran'] ?? 'lunas';
-            $metode = ($rawMetode === 'dp' || $rawMetode === 'belum_bayar') ? 'belum_bayar' : 'lunas';
-            $nominalDp = $validated['nominal_dp'] ?? null;
-            $sisa = null;
-            if ($metode === 'belum_bayar') {
-                $nominalDp = min((int) ($nominalDp ?? 0), $total);
-                $sisa = max(0, $total - $nominalDp);
-                $statusPembayaran = ($rawMetode === 'dp' && $nominalDp > 0 && $sisa > 0) ? 'dp' : ($sisa === 0 ? 'lunas' : 'belum_bayar');
-            } else {
-                $statusPembayaran = 'lunas';
-                $sisa = 0;
-                $nominalDp = 0;
+            $paymentRows = $order->payments()->lockForUpdate()->get();
+            $previouslyPaid = $paymentRows->isNotEmpty()
+                ? (int) $paymentRows->sum('nominal')
+                : (strtolower((string) $order->status_pembayaran) === 'lunas'
+                    ? (int) ($order->total_pembayaran ?: $order->harga_jual_pesanan)
+                    : min((int) ($order->nominal_dp ?? 0), (int) ($order->total_pembayaran ?: $order->harga_jual_pesanan)));
+            if ($previouslyPaid > $total) {
+                DB::rollBack();
+                return back()->withErrors([
+                    'harga_jual_pesanan' => 'Total pesanan tidak boleh lebih kecil dari pembayaran yang sudah diterima.',
+                ])->withInput();
             }
+            if ($paymentRows->isEmpty() && $previouslyPaid > 0) {
+                $order->payments()->create([
+                    'nominal' => $previouslyPaid,
+                    'tanggal_bayar' => $order->tanggal_bayar_dp?->toDateString()
+                        ?? $order->tanggal_pesanan?->toDateString()
+                        ?? $order->created_at->toDateString(),
+                    'jenis_pembayaran' => $previouslyPaid === (int) ($order->total_pembayaran ?: $order->harga_jual_pesanan)
+                        ? 'lunas'
+                        : 'dp',
+                ]);
+            }
+
+            $nominalDp = $previouslyPaid;
+            $sisa = $total - $previouslyPaid;
+            $statusPembayaran = $sisa === 0
+                ? 'lunas'
+                : ($previouslyPaid > 0 ? 'dp' : 'belum_bayar');
+            $metode = $sisa === 0 ? 'lunas' : 'belum_bayar';
 
             $normalizedStatuses = $this->normalizeOrderStatuses(
                 $validated['status_pengiriman'],
@@ -894,12 +771,10 @@ class SalesController extends Controller
                 'batas_waktu_pembayaran' => $validated['batas_waktu_pembayaran'] ?? null,
                 'status_pengambilan' => $normalizedStatuses['status_pengambilan'],
                 'tipe_pesanan'       => $validated['tipe_pesanan'] ?? 'eksternal',
-                'bulk_stock_tracked' => is_null($packagingId),
             ]);
 
-            if ($order->pembayarans()->whereIn('jenis', ['cicilan', 'pelunasan'])->doesntExist()) {
-                $order->pembayarans()->delete();
-                $this->syncInitialPaymentLedger($order, $statusPembayaran, (int) $total, (int) $nominalDp);
+            foreach ($stockMovements as $movement) {
+                $order->stockMovements()->create($movement);
             }
 
             DB::commit();
@@ -922,10 +797,16 @@ class SalesController extends Controller
             DB::beginTransaction();
 
             $order = PesananKeluar::lockForUpdate()->findOrFail($id);
-
-            if (in_array(strtolower((string) $order->status_pembayaran), ['lunas', 'dp']) && (!Auth::check() || Auth::user()->role !== 'PIC')) {
+            if ($this->paymentSummary($order)['paid'] > 0 && Auth::user()?->role !== 'PIC') {
                 DB::rollBack();
-                abort(403, 'Akses Ditolak. Transaksi yang sudah dibayar (Lunas/DP) hanya dapat dibatalkan oleh PIC.');
+                return response('Akses ditolak. Pesanan yang sudah menerima pembayaran hanya dapat dihapus oleh PIC.', 403);
+            }
+
+            if (!$order->packaging_id && !$order->stockMovements()->exists()) {
+                DB::rollBack();
+                return back()->withErrors([
+                    'error' => 'Pesanan curah lama tidak memiliki catatan alokasi FIFO. Pesanan tidak dihapus agar stok tidak salah; lakukan rekonsiliasi stok terlebih dahulu.',
+                ]);
             }
 
             // Revert Stock Deduction sesuai jenis transaksi (Kemasan vs Curah)
@@ -945,7 +826,7 @@ class SalesController extends Controller
                     ]);
                 }
             } else {
-                $this->restoreBulkRoastedStock((int) $order->roasted_bean_id, (int) $order->jumlah_gram_pesanan, $order);
+                $this->restoreBulkRoastedStock($order, (int) $order->jumlah_gram_pesanan);
             }
 
             // Delete order
@@ -956,8 +837,6 @@ class SalesController extends Controller
             $tab = ($order->tipe_pesanan ?? 'eksternal') === 'internal' ? 'internal' : 'external';
             return redirect()->route('sales.index', ['tab' => $tab])->with('success', 'Transaksi penjualan berhasil dibatalkan dan stok dikembalikan!');
 
-        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->withErrors(['error' => 'Gagal membatalkan transaksi: ' . $e->getMessage()]);
@@ -1018,6 +897,9 @@ class SalesController extends Controller
                 ], 400);
             }
 
+            // Kurangi stok FIFO (RoastingBatch.sisa_stok & berat_matang_bersih, RoastedBeanStock, & total_stok)
+            $stockMovements = $this->deductBulkRoastedStock($roastedBean, $jumlahGram);
+
             // Catat pesanan
             $pesanan = PesananKeluar::create([
                 'user_id' => Auth::id() ?? 1,
@@ -1029,20 +911,15 @@ class SalesController extends Controller
                 'total_pembayaran' => $jumlahGram * $validated['harga_jual_pesanan'],
                 'status_pembayaran' => 'lunas',
                 'status_pengiriman' => 'selesai',
-                'bulk_stock_tracked' => true,
             ]);
-
-            // Kurangi stok FIFO (RoastingBatch.sisa_stok & berat_matang_bersih, RoastedBeanStock, & total_stok)
-            $this->deductBulkRoastedStock($roastedBean, $jumlahGram, false, $pesanan);
-
-            if ($pesanan->total_pembayaran > 0) {
-                PesananPembayaran::create([
-                    'pesanan_keluar_id' => $pesanan->id,
-                    'nominal' => (int) $pesanan->total_pembayaran,
-                    'tanggal_bayar' => now()->toDateString(),
-                    'jenis' => 'lunas',
-                ]);
+            foreach ($stockMovements as $movement) {
+                $pesanan->stockMovements()->create($movement);
             }
+            $pesanan->payments()->create([
+                'nominal' => (int) $pesanan->total_pembayaran,
+                'tanggal_bayar' => now()->toDateString(),
+                'jenis_pembayaran' => 'lunas',
+            ]);
 
             \Illuminate\Support\Facades\DB::commit();
 
@@ -1083,4 +960,3 @@ class SalesController extends Controller
         return response()->json($beans);
     }
 }
-

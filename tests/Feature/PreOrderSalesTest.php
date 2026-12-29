@@ -220,7 +220,7 @@ class PreOrderSalesTest extends TestCase
             'satuan_dasar' => 'gram',
         ]);
 
-        RoastingBatch::create([
+        $batch = RoastingBatch::create([
             'kode_batch' => 'BATCH-SLS-003',
             'user_id' => $pic->id,
             'green_bean_id' => $greenBean->id,
@@ -248,6 +248,18 @@ class PreOrderSalesTest extends TestCase
             'kapasitas_gram' => 250,
             'harga_satuan' => 2500,
             'stok_pcs' => 10,
+        ]);
+        HppCalculation::create([
+            'roasting_batch_id' => $batch->id,
+            'packaging_id' => $packaging->id,
+            'hasil_kemasan_pcs' => 4,
+            'biaya_bahan_baku' => 100000,
+            'biaya_listrik' => 0,
+            'biaya_penyusutan' => 0,
+            'biaya_gaji' => 0,
+            'biaya_kemasan' => 10000,
+            'total_hpp' => 110000,
+            'harga_jual_final' => 35000,
         ]);
 
         FinishedGood::create([
@@ -396,7 +408,7 @@ class PreOrderSalesTest extends TestCase
             'satuan_dasar' => 'gram',
         ]);
 
-        RoastingBatch::create([
+        $batch = RoastingBatch::create([
             'kode_batch' => 'BATCH-SLS-005',
             'user_id' => $pic->id,
             'green_bean_id' => $greenBean->id,
@@ -424,6 +436,18 @@ class PreOrderSalesTest extends TestCase
             'kapasitas_gram' => 250,
             'harga_satuan' => 3000,
             'stok_pcs' => 50,
+        ]);
+        HppCalculation::create([
+            'roasting_batch_id' => $batch->id,
+            'packaging_id' => $packaging->id,
+            'hasil_kemasan_pcs' => 20,
+            'biaya_bahan_baku' => 500000,
+            'biaya_listrik' => 0,
+            'biaya_penyusutan' => 0,
+            'biaya_gaji' => 0,
+            'biaya_kemasan' => 0,
+            'total_hpp' => 500000,
+            'harga_jual_final' => 30000,
         ]);
 
         // Precondition: Terdapat stok Kopi Arabica 250g sebanyak 20 pcs
@@ -552,7 +576,7 @@ class PreOrderSalesTest extends TestCase
     /**
      * TC-SLS-008: Pembatalan (Cancel) pesanan dan rollback pengembalian saldo stok fisik
      */
-    public function test_pembatalan_pesanan_dan_rollback_pengembalian_saldo_stok_fisik(): void
+    public function test_legacy_bulk_order_without_stock_ledger_cannot_be_cancelled_safely(): void
     {
         $pic = User::factory()->create(['role' => 'PIC']);
 
@@ -576,16 +600,13 @@ class PreOrderSalesTest extends TestCase
             'tanggal_pesanan' => now()->toDateString(),
         ]);
 
-        // Hapus/batalkan pesanan
+        // Historical orders have no exact FIFO allocation to restore.
         $response = $this->actingAs($pic)->delete("/sales/{$order->id}");
         $response->assertRedirect();
 
-        // Verifikasi stok roasted bean dikembalikan bertambah 500g (1000 + 500 = 1500g)
-        $roastedBean->refresh();
-        $this->assertEquals(1500, $roastedBean->total_stok);
-
-        // Verifikasi record pesanan dihapus
-        $this->assertDatabaseMissing('pesanan_keluar', [
+        $response->assertSessionHasErrors('error');
+        $this->assertSame(1000, (int) $roastedBean->refresh()->total_stok);
+        $this->assertDatabaseHas('pesanan_keluar', [
             'id' => $order->id,
         ]);
     }

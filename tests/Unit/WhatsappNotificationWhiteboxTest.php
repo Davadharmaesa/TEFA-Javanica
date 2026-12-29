@@ -45,9 +45,8 @@ class WhatsappNotificationWhiteboxTest extends TestCase
 
         GreenBeanStock::create([
             'green_bean_id' => $greenBean->id,
-            'kode_masuk' => 'GB-SAFE-01',
             'stok_gram' => 10000, // 10 kg (aman)
-            'harga_per_kg' => 120000,
+            'harga_beli' => 120000,
             'tanggal_beli' => now(),
         ]);
 
@@ -76,9 +75,8 @@ class WhatsappNotificationWhiteboxTest extends TestCase
 
         GreenBeanStock::create([
             'green_bean_id' => $greenBean->id,
-            'kode_masuk' => 'GB-LOW-01',
             'stok_gram' => 2500, // 2.5 kg (kritis < 5000g)
-            'harga_per_kg' => 90000,
+            'harga_beli' => 90000,
             'tanggal_beli' => now(),
         ]);
 
@@ -136,9 +134,8 @@ class WhatsappNotificationWhiteboxTest extends TestCase
 
         GreenBeanStock::create([
             'green_bean_id' => $greenBean->id,
-            'kode_masuk' => 'GB-SPAM-01',
             'stok_gram' => 1500, // Kritis < 5000g
-            'harga_per_kg' => 110000,
+            'harga_beli' => 110000,
             'tanggal_beli' => now(),
         ]);
 

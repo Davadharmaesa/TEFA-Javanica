@@ -10,7 +10,7 @@ class RoleMiddleware
     public function handle(Request $request, Closure $next, ...$roles)
     {
         if (!auth()->check()) {
-            return redirect('/');
+            return redirect()->route('login');
         }
 
         $userRole = strtolower(auth()->user()->role);

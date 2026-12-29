@@ -2,20 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class PesananPembayaran extends Model
 {
-    use HasFactory;
-
     protected $table = 'pesanan_pembayaran';
 
     protected $fillable = [
         'pesanan_keluar_id',
         'nominal',
         'tanggal_bayar',
-        'jenis',
+        'jenis_pembayaran',
     ];
 
     protected $casts = [

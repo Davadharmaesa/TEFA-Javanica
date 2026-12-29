@@ -56,9 +56,9 @@
             </h1>
             <p class="text-sm text-muted-foreground mt-1">Pantau dan kelola stok bahan baku, barang setengah jadi, dan produk siap jual.</p>
         </div>
-        <div class="flex flex-wrap gap-2" x-cloak>
+        <div class="flex flex-wrap gap-2">
             <!-- Add Button Dynamic based on Tab -->
-            <button x-cloak @click="openPackModal()" class="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 hover:scale-105" x-show="activeTab === 'produk'">
+            <button @click="openPackModal()" class="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2 hover:scale-105" x-cloak x-show="activeTab === 'produk'">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m7.5 4.27 9 5.15" />
                     <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
@@ -177,7 +177,7 @@
     </div>
 
     <!-- Tab Content: Green Bean -->
-    <div x-show="activeTab === 'greenbean'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
+    <div x-cloak x-show="activeTab === 'greenbean'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
         <div class="overflow-x-auto">
             <table class="hidden md:table w-full text-left border-collapse">
                 <thead>
@@ -239,18 +239,20 @@
                                             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                                         </svg>
                                     </button>
-                                    <form :action="'{{ url('/inventory/green-bean') }}/' + item.id" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data stok Green Bean ini?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1.5 text-[#8B3A3A] hover:text-red-600 hover:bg-red-600/10 rounded-md transition-colors" title="Hapus Stok">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <polyline points="3 6 5 6 21 6"></polyline>
-                                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                                <line x1="10" y1="11" x2="10" y2="17"></line>
-                                                <line x1="14" y1="11" x2="14" y2="17"></line>
-                                            </svg>
-                                        </button>
-                                    </form>
+                                    @if(strtolower(auth()->user()->role) === 'pic')
+                                        <form :action="'{{ url('/inventory/green-bean') }}/' + item.id" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data stok Green Bean ini?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="p-1.5 text-[#8B3A3A] hover:text-red-600 hover:bg-red-600/10 rounded-md transition-colors" title="Hapus Stok">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                                    <line x1="10" y1="11" x2="10" y2="17"></line>
+                                                    <line x1="14" y1="11" x2="14" y2="17"></line>
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                             @endif
@@ -313,17 +315,19 @@
                             </svg>
                             Koreksi
                         </button>
-                        <form :action="'{{ url('/inventory/green-bean') }}/' + item.id" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data stok Green Bean ini?');">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8B3A3A] bg-[#8B3A3A]/5 hover:bg-[#8B3A3A]/10 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                </svg>
-                                Hapus
-                            </button>
-                        </form>
+                        @if(strtolower(auth()->user()->role) === 'pic')
+                            <form :action="'{{ url('/inventory/green-bean') }}/' + item.id" method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data stok Green Bean ini?');">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#8B3A3A] bg-[#8B3A3A]/5 hover:bg-[#8B3A3A]/10 rounded-lg transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="3 6 5 6 21 6"></polyline>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                    </svg>
+                                    Hapus
+                                </button>
+                            </form>
+                        @endif
                     </div>
                     @endif
                 </div>
@@ -354,7 +358,7 @@
     </div>
 
     <!-- Tab Content: Roasted Bean -->
-    <div x-show="activeTab === 'roastedbean'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
+    <div x-cloak x-show="activeTab === 'roastedbean'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
         <div class="overflow-x-auto">
             <table class="hidden md:table w-full text-left border-collapse">
                 <thead>
@@ -533,7 +537,7 @@
     </div>
 
     <!-- Tab Content: Produk Kemasan -->
-    <div x-show="activeTab === 'produk'" x-transition.opacity.duration.300ms class="space-y-4" style="display: none;">
+    <div x-cloak x-show="activeTab === 'produk'" x-transition.opacity.duration.300ms class="space-y-4" style="display: none;">
 
         <!-- Sub-tab Switcher: Kopi Siap Jual vs Kemasan Kosong -->
         <div class="flex bg-muted/60 p-1 rounded-xl border border-border/60 max-w-md">
@@ -552,7 +556,7 @@
         </div>
 
         <!-- Tabel Produk Siap Jual -->
-        <div x-show="subTabProduk === 'siapjual'" class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
+        <div x-cloak x-show="subTabProduk === 'siapjual'" class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="hidden md:table w-full text-left border-collapse table-fixed">
                     <colgroup>
@@ -658,7 +662,7 @@
         </div>
 
         <!-- Tabel Kemasan Kosong -->
-        <div x-show="subTabProduk === 'kemasankosong'" class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
+        <div x-cloak x-show="subTabProduk === 'kemasankosong'" class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="hidden md:table w-full text-left border-collapse table-fixed">
                     <colgroup>

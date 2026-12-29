@@ -192,9 +192,7 @@ class InventoryController extends Controller
 
     public function destroyGreenBean($id)
     {
-        if (!auth()->check() || auth()->user()->role !== 'PIC') {
-            abort(403, 'Akses Ditolak. Penghapusan stok Green Bean hanya diizinkan untuk PIC.');
-        }
+        abort_unless(auth()->check() && auth()->user()->role === 'PIC', 403, 'Akses ditolak');
 
         $stock = \App\Models\GreenBeanStock::findOrFail($id);
         $greenBeanId = $stock->green_bean_id;
@@ -250,6 +248,12 @@ class InventoryController extends Controller
     public function destroyRoastedBean($id)
     {
         $batch = \App\Models\RoastingBatch::findOrFail($id);
+        if (\App\Models\PesananStockMovement::where('roasting_batch_id', $batch->id)->exists()) {
+            return back()->withErrors([
+                'error' => 'Batch tidak dapat dihapus karena masih menjadi catatan alokasi stok pesanan. Batalkan atau selesaikan pesanan terkait terlebih dahulu.',
+            ]);
+        }
+
         $rbId = $batch->roasted_bean_id;
         $batch->delete();
 

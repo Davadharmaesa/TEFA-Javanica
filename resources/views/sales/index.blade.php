@@ -3,7 +3,7 @@
 @section('title', 'Modul Penjualan - TEFA Javanica')
 
 @section('content')
-<div x-data="{ activeTab: '{{ request('tab') === 'eksternal' || request('tab') === 'external' ? 'external' : 'internal' }}', paymentModal: false, selectedOrder: {}, paymentUrl: '', openPayment(order) { this.selectedOrder = order; this.paymentUrl = '{{ url('/sales') }}/' + order.id + '/payment'; this.paymentModal = true; } }" class="space-y-6 pb-12">
+<div x-data="{ activeTab: '{{ request('tab') === 'eksternal' || request('tab') === 'external' ? 'external' : 'internal' }}' }" class="space-y-6 pb-12">
 
     @if(session('success'))
         <div class="p-4 bg-secondary/10 border border-secondary/20 text-secondary rounded-xl font-bold flex items-center gap-2 shadow-sm animate-fade-in">
@@ -62,7 +62,7 @@
         </button>
     </div>
 
-    <div x-show="activeTab === 'internal'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
+    <div x-cloak x-show="activeTab === 'internal'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-border/50 bg-primary/5 flex justify-between items-center">
             <div>
                 <h2 class="text-lg font-heading font-bold text-primary">Daftar Pre-Order Internal</h2>
@@ -70,26 +70,27 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse table-auto">
+            <table class="hidden min-[1800px]:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
-                    <tr class="bg-muted/30 border-b border-border/50 text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
-                        <th class="px-3 py-3 pl-4 whitespace-nowrap">ID &amp; Pelanggan</th>
-                        <th class="px-3 py-3">Produk &amp; Jumlah</th>
-                        <th class="px-3 py-3 text-right whitespace-nowrap">Total &amp; Bayar</th>
-                        <th class="px-3 py-3 text-center whitespace-nowrap">Target</th>
-                        <th class="px-3 py-3 text-center whitespace-nowrap">Status</th>
-                        <th class="px-3 py-3 text-center pr-4 whitespace-nowrap">Aksi</th>
+                    <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
+                        <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
+                        <th class="p-4 min-w-[100px] whitespace-nowrap w-[12%]">Pelanggan</th>
+                        <th class="p-4 min-w-[220px] whitespace-nowrap w-[25%]">Produk & Jumlah</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Total</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Status Ambil</th>
+                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[8%]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/30">
                     @forelse($internalOrders ?? [] as $order)
                         <tr class="hover:bg-muted/10 transition-colors group">
-                            <td class="px-3 py-3 pl-4 align-top">
-                                <div class="font-mono text-xs font-bold text-muted-foreground">{{ $order['id'] }}</div>
-                                <div class="font-bold text-sm text-primary leading-snug">{{ $order['customer_name'] }}</div>
-                            </td>
-                            <td class="px-3 py-3 align-top max-w-[240px]">
-                                <div class="font-bold text-sm text-foreground leading-snug">{{ $order['item'] }}</div>
+                            <td class="p-4 pl-6 font-mono text-sm font-bold text-muted-foreground whitespace-nowrap">{{ $order['id'] }}</td>
+                            <td class="p-4 font-bold text-primary min-w-[110px] whitespace-nowrap">{{ $order['customer_name'] }}</td>
+                            <td class="p-4 min-w-[280px]">
+                                <div class="font-bold text-foreground">{{ $order['item'] }}</div>
                                 <div class="text-xs text-muted-foreground mt-0.5 font-mono font-medium">
                                     @if(isset($order['qty_pcs']) && $order['qty_pcs'] > 0)
                                         {{ number_format($order['qty_pcs']) }} Pcs ({{ number_format($order['qty']) }} Gram)
@@ -98,57 +99,57 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap align-top">
-                                <div class="font-mono text-sm font-black text-primary">Rp {{ number_format($order['total_price'], 0, ',', '.') }}</div>
-                                <div class="mt-0.5 text-[10px] font-mono font-bold text-muted-foreground">Dibayar: Rp {{ number_format($order['paid_amount'] ?? 0, 0, ',', '.') }}</div>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                <div class="font-mono font-black text-primary">Rp {{ number_format($order['total_price'], 0, ',', '.') }}</div>
+                                <div class="mt-1 text-[10px] font-mono font-bold text-muted-foreground">Dibayar: Rp {{ number_format($order['paid_amount'] ?? 0, 0, ',', '.') }}</div>
                                 <div class="text-[10px] font-mono font-bold text-red-600">Sisa: Rp {{ number_format($order['remaining_amount'] ?? $order['total_price'], 0, ',', '.') }}</div>
                             </td>
-                            <td class="px-3 py-3 text-center text-xs font-mono font-medium text-muted-foreground whitespace-nowrap align-top">
+                            <td class="p-4 text-center text-sm font-mono font-medium text-muted-foreground whitespace-nowrap">
                                 {{ \Carbon\Carbon::parse($order['target_date'])->format('d M Y') }}
                             </td>
-                            <td class="px-3 py-3 text-center align-top">
-                                <div class="flex flex-col items-center gap-1">
-                                    @if(strtolower($order['payment_status']) == 'lunas')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-secondary">Lunas</span>
-                                    @elseif(str_contains(strtolower($order['payment_status']), 'dp'))
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent">{{ $order['payment_status'] }}</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-600">{{ $order['payment_status'] }}</span>
-                                    @endif
-
-                                    @if($order['status'] == 'Menunggu Konfirmasi')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-muted/50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground border border-border">{{ $order['status'] }}</span>
-                                    @elseif($order['status'] == 'Diproses')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-blue-600">{{ $order['status'] }}</span>
-                                    @elseif($order['status'] == 'Siap Diambil')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-primary">{{ $order['status'] }}</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-secondary">{{ $order['status'] }}</span>
-                                    @endif
-
-                                    @if($order['pickup_status'] == 'Belum Diambil')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-600">Belum Diambil</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-green-600">Sudah Diambil</span>
-                                    @endif
-                                </div>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if(strtolower($order['payment_status']) == 'lunas')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-secondary">Lunas</span>
+                                @elseif(str_contains(strtolower($order['payment_status']), 'dp'))
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-accent">{{ $order['payment_status'] }}</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-red-600">{{ $order['payment_status'] }}</span>
+                                @endif
                             </td>
-                            <td class="px-3 py-3 text-center pr-4 whitespace-nowrap align-top">
-                                <div class="flex justify-center items-center gap-1">
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if($order['status'] == 'Menunggu Konfirmasi')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-muted/50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground border border-border">{{ $order['status'] }}</span>
+                                @elseif($order['status'] == 'Diproses')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-blue-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-blue-600">{{ $order['status'] }}</span>
+                                @elseif($order['status'] == 'Siap Diambil')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-primary">{{ $order['status'] }}</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-secondary">{{ $order['status'] }}</span>
+                                @endif
+                            </td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if($order['pickup_status'] == 'Belum Diambil')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-red-600">Belum Diambil</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-green-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-green-600">Sudah Diambil</span>
+                                @endif
+                            </td>
+                            <td class="p-4 text-center pr-6 whitespace-nowrap">
+                                <div class="flex justify-center items-center gap-1.5">
                                     @include('sales._order_actions', ['order' => $order, 'isMobile' => false])
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-8 text-center text-muted-foreground font-medium italic">Belum ada pesanan pre-order internal.</td>
+                            <td colspan="9" class="p-8 text-center text-muted-foreground font-medium italic">Belum ada pesanan pre-order internal.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         <!-- Mobile Card List View -->
-        <div class="grid grid-cols-1 gap-4 p-4 md:hidden">
+        <div class="grid grid-cols-1 gap-4 p-4 min-[1800px]:hidden">
             @forelse($internalOrders ?? [] as $order)
                 <div class="bg-background border border-border/50 rounded-xl p-4 space-y-3 shadow-sm relative group">
                     <div class="flex justify-between items-start">
@@ -241,7 +242,7 @@
         </div>
     </div>
 
-    <div x-show="activeTab === 'external'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
+    <div x-cloak x-show="activeTab === 'external'" x-transition.opacity.duration.300ms class="bg-card border border-border/40 rounded-2xl shadow-sm overflow-hidden" style="display: none;">
         <div class="px-6 py-4 border-b border-border/50 bg-primary/5 flex justify-between items-center">
             <div>
                 <h2 class="text-lg font-heading font-bold text-primary">Daftar Pre-Order Eksternal</h2>
@@ -249,26 +250,27 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse table-auto">
+            <table class="hidden min-[1800px]:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
-                    <tr class="bg-muted/30 border-b border-border/50 text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
-                        <th class="px-3 py-3 pl-4 whitespace-nowrap">ID &amp; Pelanggan</th>
-                        <th class="px-3 py-3">Produk &amp; Jumlah</th>
-                        <th class="px-3 py-3 text-right whitespace-nowrap">Total &amp; Bayar</th>
-                        <th class="px-3 py-3 text-center whitespace-nowrap">Target</th>
-                        <th class="px-3 py-3 text-center whitespace-nowrap">Status</th>
-                        <th class="px-3 py-3 text-center pr-4 whitespace-nowrap">Aksi</th>
+                    <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
+                        <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
+                        <th class="p-4 min-w-[100px] whitespace-nowrap w-[12%]">Pelanggan</th>
+                        <th class="p-4 min-w-[220px] whitespace-nowrap w-[25%]">Produk & Jumlah</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Total</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Target Selesai</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Bayar</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[10%]">Status Pesanan</th>
+                        <th class="p-4 text-center whitespace-nowrap w-[9%]">Status Ambil</th>
+                        <th class="p-4 text-center pr-6 whitespace-nowrap w-[8%]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border/30">
                     @forelse($externalOrders ?? [] as $order)
                         <tr class="hover:bg-muted/10 transition-colors group">
-                            <td class="px-3 py-3 pl-4 align-top">
-                                <div class="font-mono text-xs font-bold text-muted-foreground">{{ $order['id'] }}</div>
-                                <div class="font-bold text-sm text-primary leading-snug">{{ $order['customer_name'] }}</div>
-                            </td>
-                            <td class="px-3 py-3 align-top max-w-[240px]">
-                                <div class="font-bold text-sm text-foreground leading-snug">{{ $order['item'] }}</div>
+                            <td class="p-4 pl-6 font-mono text-sm font-bold text-muted-foreground whitespace-nowrap">{{ $order['id'] }}</td>
+                            <td class="p-4 font-bold text-primary min-w-[110px] whitespace-nowrap">{{ $order['customer_name'] }}</td>
+                            <td class="p-4 min-w-[280px]">
+                                <div class="font-bold text-foreground">{{ $order['item'] }}</div>
                                 <div class="text-xs text-muted-foreground mt-0.5 font-mono font-medium">
                                     @if(isset($order['qty_pcs']) && $order['qty_pcs'] > 0)
                                         {{ number_format($order['qty_pcs']) }} Pcs ({{ number_format($order['qty']) }} Gram)
@@ -277,57 +279,57 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap align-top">
-                                <div class="font-mono text-sm font-black text-primary">Rp {{ number_format($order['total_price'], 0, ',', '.') }}</div>
-                                <div class="mt-0.5 text-[10px] font-mono font-bold text-muted-foreground">Dibayar: Rp {{ number_format($order['paid_amount'] ?? 0, 0, ',', '.') }}</div>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                <div class="font-mono font-black text-primary">Rp {{ number_format($order['total_price'], 0, ',', '.') }}</div>
+                                <div class="mt-1 text-[10px] font-mono font-bold text-muted-foreground">Dibayar: Rp {{ number_format($order['paid_amount'] ?? 0, 0, ',', '.') }}</div>
                                 <div class="text-[10px] font-mono font-bold text-red-600">Sisa: Rp {{ number_format($order['remaining_amount'] ?? $order['total_price'], 0, ',', '.') }}</div>
                             </td>
-                            <td class="px-3 py-3 text-center text-xs font-mono font-medium text-muted-foreground whitespace-nowrap align-top">
+                            <td class="p-4 text-center text-sm font-mono font-medium text-muted-foreground whitespace-nowrap">
                                 {{ \Carbon\Carbon::parse($order['target_date'])->format('d M Y') }}
                             </td>
-                            <td class="px-3 py-3 text-center align-top">
-                                <div class="flex flex-col items-center gap-1">
-                                    @if(strtolower($order['payment_status']) == 'lunas')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-secondary">Lunas</span>
-                                    @elseif(str_contains(strtolower($order['payment_status']), 'dp'))
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-accent">{{ $order['payment_status'] }}</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-600">{{ $order['payment_status'] }}</span>
-                                    @endif
-
-                                    @if($order['status'] == 'Menunggu Konfirmasi')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-muted/50 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground border border-border">{{ $order['status'] }}</span>
-                                    @elseif($order['status'] == 'Diproses')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-blue-600">{{ $order['status'] }}</span>
-                                    @elseif($order['status'] == 'Siap Diambil')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-primary">{{ $order['status'] }}</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-secondary">{{ $order['status'] }}</span>
-                                    @endif
-
-                                    @if($order['pickup_status'] == 'Belum Diambil')
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-600">Belum Diambil</span>
-                                    @else
-                                        <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-green-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-green-600">Sudah Diambil</span>
-                                    @endif
-                                </div>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if(strtolower($order['payment_status']) == 'lunas')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-secondary">Lunas</span>
+                                @elseif(str_contains(strtolower($order['payment_status']), 'dp'))
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-accent">{{ $order['payment_status'] }}</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-red-600">{{ $order['payment_status'] }}</span>
+                                @endif
                             </td>
-                            <td class="px-3 py-3 text-center pr-4 whitespace-nowrap align-top">
-                                <div class="flex justify-center items-center gap-1">
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if($order['status'] == 'Menunggu Konfirmasi')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-muted/50 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground border border-border">{{ $order['status'] }}</span>
+                                @elseif($order['status'] == 'Diproses')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-blue-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-blue-600">{{ $order['status'] }}</span>
+                                @elseif($order['status'] == 'Siap Diambil')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-primary">{{ $order['status'] }}</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-secondary/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-secondary">{{ $order['status'] }}</span>
+                                @endif
+                            </td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if($order['pickup_status'] == 'Belum Diambil')
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-red-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-red-600">Belum Diambil</span>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center justify-center rounded-full bg-green-500/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-green-600">Sudah Diambil</span>
+                                @endif
+                            </td>
+                            <td class="p-4 text-center pr-6 whitespace-nowrap">
+                                <div class="flex justify-center items-center gap-1.5">
                                     @include('sales._order_actions', ['order' => $order, 'isMobile' => false])
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-8 text-center text-muted-foreground font-medium italic">Belum ada pesanan pre-order eksternal.</td>
+                            <td colspan="9" class="p-8 text-center text-muted-foreground font-medium italic">Belum ada pesanan pre-order eksternal.</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         <!-- Mobile Card List View -->
-        <div class="grid grid-cols-1 gap-4 p-4 md:hidden">
+        <div class="grid grid-cols-1 gap-4 p-4 min-[1800px]:hidden">
             @forelse($externalOrders ?? [] as $order)
                 <div class="bg-background border border-border/50 rounded-xl p-4 space-y-3 shadow-sm relative group">
                     <div class="flex justify-between items-start">
@@ -420,34 +422,5 @@
         </div>
     </div>
 
-    <div x-show="paymentModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @keydown.escape.window="paymentModal = false">
-        <div class="w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6" @click.outside="paymentModal = false">
-            <div class="flex items-start justify-between gap-4 mb-5">
-                <div>
-                    <h2 class="text-lg font-heading font-bold text-primary">Tambah Pembayaran</h2>
-                    <p class="text-xs text-muted-foreground mt-1" x-text="selectedOrder.customer"></p>
-                </div>
-                <button type="button" @click="paymentModal = false" class="text-muted-foreground hover:text-foreground" aria-label="Tutup">&times;</button>
-            </div>
-            <div class="grid grid-cols-2 gap-3 rounded-xl bg-muted/30 p-4 mb-5 text-sm">
-                <div><span class="block text-xs text-muted-foreground">Total Transaksi</span><strong x-text="'Rp ' + (selectedOrder.total || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Sudah Dibayar</span><strong x-text="'Rp ' + (selectedOrder.paid || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Sisa Pembayaran</span><strong class="text-red-600" x-text="'Rp ' + (selectedOrder.remaining || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Batas Waktu</span><strong x-text="selectedOrder.deadline || 'Tidak ditentukan'"></strong></div>
-            </div>
-            <form :action="paymentUrl" method="POST" class="space-y-4">
-                @csrf
-                <div>
-                    <label for="payment_nominal" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Nominal Pembayaran Berikutnya (Rp)</label>
-                    <input id="payment_nominal" name="nominal" type="number" min="1" :max="selectedOrder.remaining" onwheel="this.blur()" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
-                </div>
-                <div>
-                    <label for="payment_date" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Tanggal Pembayaran</label>
-                    <input id="payment_date" name="tanggal_bayar" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
-                </div>
-                <button type="submit" class="w-full rounded-xl bg-primary px-4 py-3 font-black text-primary-foreground hover:bg-primary/90">Simpan Pembayaran</button>
-            </form>
-        </div>
-    </div>
 </div>
 @endsection

@@ -21,6 +21,11 @@ class DashboardController extends Controller
             ->sum(function ($batch) {
                 return $batch->sisa_stok !== null ? ($batch->sisa_stok / 1000) : (float) $batch->berat_matang_bersih;
             });
+        $total_produk_kemasan = \App\Models\FinishedGood::with('packaging')->get()
+            ->sum(function ($finishedGood) {
+                return ($finishedGood->packaging->kapasitas_gram ?? 0) * $finishedGood->stok_pcs / 1000;
+            });
+        $total_kopi_matang += $total_produk_kemasan;
 
         // 3. Penjualan Retail Hari Ini (Hanya transaksi hari ini yang statusnya LUNAS)
         $penjualan_retail = PesananKeluar::whereDate('created_at', Carbon::today())
