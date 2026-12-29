@@ -3,7 +3,7 @@
 @section('title', 'Modul Penjualan - TEFA Javanica')
 
 @section('content')
-<div x-data="{ activeTab: '{{ request('tab') === 'eksternal' || request('tab') === 'external' ? 'external' : 'internal' }}', paymentModal: false, selectedOrder: {}, paymentUrl: '', openPayment(order) { this.selectedOrder = order; this.paymentUrl = '{{ url('/sales') }}/' + order.id + '/payment'; this.paymentModal = true; } }" class="space-y-6 pb-12">
+<div x-data="{ activeTab: '{{ request('tab') === 'eksternal' || request('tab') === 'external' ? 'external' : 'internal' }}' }" class="space-y-6 pb-12">
 
     @if(session('success'))
         <div class="p-4 bg-secondary/10 border border-secondary/20 text-secondary rounded-xl font-bold flex items-center gap-2 shadow-sm animate-fade-in">
@@ -70,7 +70,7 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse min-w-[900px]">
+            <table class="hidden min-[1800px]:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
                         <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
@@ -149,7 +149,7 @@
             </table>
         </div>
         <!-- Mobile Card List View -->
-        <div class="grid grid-cols-1 gap-4 p-4 md:hidden">
+        <div class="grid grid-cols-1 gap-4 p-4 min-[1800px]:hidden">
             @forelse($internalOrders ?? [] as $order)
                 <div class="bg-background border border-border/50 rounded-xl p-4 space-y-3 shadow-sm relative group">
                     <div class="flex justify-between items-start">
@@ -250,7 +250,7 @@
             </div>
         </div>
         <div class="overflow-x-auto">
-            <table class="hidden md:table w-full text-left border-collapse min-w-[900px]">
+            <table class="hidden min-[1800px]:table w-full text-left border-collapse min-w-[900px]">
                 <thead>
                     <tr class="bg-muted/30 border-b border-border/50 text-xs uppercase tracking-wider text-muted-foreground font-bold">
                         <th class="p-4 pl-6 whitespace-nowrap w-[7%]">ID</th>
@@ -329,7 +329,7 @@
             </table>
         </div>
         <!-- Mobile Card List View -->
-        <div class="grid grid-cols-1 gap-4 p-4 md:hidden">
+        <div class="grid grid-cols-1 gap-4 p-4 min-[1800px]:hidden">
             @forelse($externalOrders ?? [] as $order)
                 <div class="bg-background border border-border/50 rounded-xl p-4 space-y-3 shadow-sm relative group">
                     <div class="flex justify-between items-start">
@@ -422,34 +422,5 @@
         </div>
     </div>
 
-    <div x-show="paymentModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @keydown.escape.window="paymentModal = false">
-        <div class="w-full max-w-md rounded-2xl bg-card border border-border shadow-2xl p-6" @click.outside="paymentModal = false">
-            <div class="flex items-start justify-between gap-4 mb-5">
-                <div>
-                    <h2 class="text-lg font-heading font-bold text-primary">Tambah Pembayaran</h2>
-                    <p class="text-xs text-muted-foreground mt-1" x-text="selectedOrder.customer"></p>
-                </div>
-                <button type="button" @click="paymentModal = false" class="text-muted-foreground hover:text-foreground" aria-label="Tutup">&times;</button>
-            </div>
-            <div class="grid grid-cols-2 gap-3 rounded-xl bg-muted/30 p-4 mb-5 text-sm">
-                <div><span class="block text-xs text-muted-foreground">Total Transaksi</span><strong x-text="'Rp ' + (selectedOrder.total || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Sudah Dibayar</span><strong x-text="'Rp ' + (selectedOrder.paid || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Sisa Pembayaran</span><strong class="text-red-600" x-text="'Rp ' + (selectedOrder.remaining || 0).toLocaleString('id-ID')"></strong></div>
-                <div><span class="block text-xs text-muted-foreground">Batas Waktu</span><strong x-text="selectedOrder.deadline || 'Tidak ditentukan'"></strong></div>
-            </div>
-            <form :action="paymentUrl" method="POST" class="space-y-4">
-                @csrf
-                <div>
-                    <label for="payment_nominal" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Nominal Pembayaran Berikutnya (Rp)</label>
-                    <input id="payment_nominal" name="nominal" type="number" min="1" :max="selectedOrder.remaining" onwheel="this.blur()" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
-                </div>
-                <div>
-                    <label for="payment_date" class="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">Tanggal Pembayaran</label>
-                    <input id="payment_date" name="tanggal_bayar" type="date" value="{{ now()->toDateString() }}" required class="w-full rounded-xl border border-border bg-background px-4 py-3 font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
-                </div>
-                <button type="submit" class="w-full rounded-xl bg-primary px-4 py-3 font-black text-primary-foreground hover:bg-primary/90">Simpan Pembayaran</button>
-            </form>
-        </div>
-    </div>
 </div>
 @endsection

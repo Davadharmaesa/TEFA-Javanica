@@ -133,4 +133,70 @@ class LaporanKeuanganTest extends TestCase
             ->assertViewHas('totalDP', 300000.0)
             ->assertViewHas('penerimaanPelanggan', 550000.0);
     }
+
+    public function test_cash_flow_uses_each_payment_date_and_keeps_revenue_on_order_date(): void
+    {
+        $user = User::factory()->create(['role' => 'PIC']);
+        $roastedBean = \App\Models\RoastedBean::create([
+            'nama_kopi' => 'Cross Month Test',
+            'bentuk_akhir' => 'Bubuk',
+            'total_stok' => 0,
+        ]);
+        $order = PesananKeluar::create([
+            'user_id' => $user->id,
+            'roasted_bean_id' => $roastedBean->id,
+            'nama_pesanan' => 'Order entered in December',
+            'tipe_pesanan' => 'eksternal',
+            'jumlah_gram_pesanan' => 1000,
+            'harga_jual_pesanan' => 500000,
+            'total_pembayaran' => 500000,
+            'status_pembayaran' => 'dp',
+            'status_pengiriman' => 'Diproses',
+            'metode_pembayaran' => 'belum_bayar',
+            'nominal_dp' => 200000,
+            'sisa_pembayaran' => 300000,
+            'tanggal_pesanan' => '2026-12-10',
+            'tanggal_bayar_dp' => '2026-10-10',
+            'batas_waktu_pembayaran' => '2026-12-31',
+        ]);
+        $order->payments()->create([
+            'nominal' => 200000,
+            'tanggal_bayar' => '2026-10-10',
+            'jenis_pembayaran' => 'dp',
+        ]);
+
+        $this->actingAs($user)->post("/sales/{$order->id}/payment", [
+            'nominal' => 50000,
+            'tanggal_bayar' => '2026-11-02',
+        ])->assertRedirect();
+        $this->actingAs($user)->post("/sales/{$order->id}/payment", [
+            'nominal' => 250000,
+            'tanggal_bayar' => '2026-12-05',
+        ])->assertRedirect();
+
+        $this->actingAs($user)
+            ->get('/reports?start_date=2026-10-01&end_date=2026-10-31')
+            ->assertOk()
+            ->assertViewHas('penerimaanPelanggan', 200000.0)
+            ->assertViewHas('totalDP', 200000.0)
+            ->assertViewHas('penjualanKotor', 0.0);
+        $this->actingAs($user)
+            ->get('/reports?start_date=2026-11-01&end_date=2026-11-30')
+            ->assertOk()
+            ->assertViewHas('penerimaanPelanggan', 50000.0)
+            ->assertViewHas('totalDP', 50000.0)
+            ->assertViewHas('penjualanKotor', 0.0);
+        $this->actingAs($user)
+            ->get('/reports?start_date=2026-12-01&end_date=2026-12-31')
+            ->assertOk()
+            ->assertViewHas('penerimaanPelanggan', 250000.0)
+            ->assertViewHas('totalLunas', 250000.0)
+            ->assertViewHas('penjualanKotor', 500000.0);
+
+        $this->actingAs($user)
+            ->get('/reports/export?start_date=2026-12-01&end_date=2026-12-31')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertSame(500000, (int) $order->payments()->sum('nominal'));
+    }
 }

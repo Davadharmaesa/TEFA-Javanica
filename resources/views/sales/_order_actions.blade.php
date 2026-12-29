@@ -1,22 +1,10 @@
 @php
     $isMobile = $isMobile ?? false;
-    $isCompleted = $order['status'] === 'Selesai' && ($order['pickup_status'] ?? 'Belum Diambil') === 'Sudah Diambil';
-    $isFullySettled = strtolower($order['payment_status']) === 'lunas' && $isCompleted;
     $hasPayment = ($order['paid_amount'] ?? 0) > 0;
     $isPic = Auth::check() && Auth::user()->role === 'PIC';
 @endphp
 
-@if(($order['remaining_amount'] ?? 0) > 0)
-    <button type="button"
-            @click="openPayment({ id: {{ $order['raw_id'] }}, customer: @js($order['customer_name']), total: {{ $order['total_price'] }}, paid: {{ $order['paid_amount'] ?? 0 }}, remaining: {{ $order['remaining_amount'] ?? 0 }}, deadline: @js(($order['payment_deadline'] ?? null)?->format('Y-m-d')) })"
-            class="{{ $isMobile ? 'flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#526B42] bg-[#526B42]/5 hover:bg-[#526B42]/10 rounded-lg transition-colors' : 'p-1.5 text-[#526B42] hover:text-[#3d5130] hover:bg-[#526B42]/10 rounded-md transition-colors' }}"
-            title="Tambah Pembayaran">
-        <svg xmlns="http://www.w3.org/2000/svg" width="{{ $isMobile ? 14 : 18 }}" height="{{ $isMobile ? 14 : 18 }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>
-        @if($isMobile)<span>Bayar</span>@endif
-    </button>
-@endif
-
-@if(!$isCompleted)
+@if(!$isPic && !($order['status'] === 'Selesai' && ($order['pickup_status'] ?? 'Belum Diambil') === 'Sudah Diambil'))
     @php
         $nextStatus = match ($order['status']) {
             'Menunggu Konfirmasi' => ['label' => 'Proses', 'status' => 'Diproses', 'pickup' => 'Belum Diambil', 'cls' => 'bg-blue-500/10 text-blue-700 hover:bg-blue-600 hover:text-white border-blue-500/20'],
@@ -35,8 +23,6 @@
             {{ $nextStatus['label'] }}
         </button>
     </form>
-@elseif($isFullySettled && !$isPic)
-    <span class="px-2 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Tuntas</span>
 @endif
 
 @if($isPic)

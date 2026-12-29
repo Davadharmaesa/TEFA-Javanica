@@ -39,7 +39,7 @@ class ArusKasSheetExport implements FromCollection, WithTitle, ShouldAutoSize, W
 
         // 1. Aktivitas Operasional (Row 7-11)
         $rows[] = ['Arus Kas dari Aktivitas Operasional', ''];
-        $rows[] = ['  Penerimaan dari pelanggan (Lunas + DP)', $d['penerimaanPelanggan']];
+        $rows[] = ['  Penerimaan dari pelanggan (DP, cicilan, dan pelunasan)', $d['penerimaanPelanggan']];
         $rows[] = ['  Pembayaran ke pemasok (Bahan Baku & Kemasan)', -$d['pembayaranPemasok']];
         $rows[] = ['  Pengeluaran operasional (Upah & Listrik)', -$d['pengeluaranOperasional']];
         $rows[] = ['Kas Bersih dari Aktivitas Operasional', $d['kasBersihOperasional']];

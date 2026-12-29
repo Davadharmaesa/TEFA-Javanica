@@ -197,14 +197,13 @@
                 <input type="hidden" name="roasted_bean_id" :value="selectedGood ? selectedGood.roasted_bean_id : ''">
                 <input type="hidden" name="jumlah_gram_pesanan" :value="selectedGood ? quantityPcs * selectedGood.berat_gram : ''">
                 
-                <!-- Pemilih Metode Pembayaran -->
-                <div class="space-y-2">
-                    <label class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Metode Pembayaran</label>
-                    <div class="grid grid-cols-2 gap-1 bg-muted/40 p-1 rounded-xl border border-border/50">
-                        <button type="button" @click="paymentMethod = 'lunas'" :class="paymentMethod === 'lunas' ? 'bg-[#526B42] text-white shadow-sm' : 'text-muted-foreground hover:bg-muted/30'" class="py-2 text-xs font-black rounded-lg transition-all uppercase tracking-wider">Tunai / Lunas</button>
-                        <button type="button" @click="paymentMethod = 'belum_bayar'" :class="paymentMethod === 'belum_bayar' ? 'bg-[#526B42] text-white shadow-sm' : 'text-muted-foreground hover:bg-muted/30'" class="py-2 text-xs font-black rounded-lg transition-all uppercase tracking-wider">Belum Bayar / DP</button>
-                    </div>
-                    <input type="hidden" name="metode_pembayaran" :value="paymentMethod">
+                <div class="rounded-xl border border-secondary/20 bg-secondary/5 p-4 text-sm">
+                    <p class="font-bold text-secondary">Pembayaran yang sudah diterima</p>
+                    <p class="mt-1 text-xl font-mono font-black text-secondary"
+                       x-text="'Rp ' + Number(nominalDp).toLocaleString('id-ID')"></p>
+                    <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                        Mengubah data pesanan tidak mencatat penerimaan uang. Gunakan formulir pencatatan pembayaran di bawah ini untuk mencatat uang yang benar-benar diterima.
+                    </p>
                 </div>
 
                 <!-- Total Harga Jual (harga_jual_pesanan) -->
@@ -274,28 +273,16 @@
                     </template>
                 </div>
 
-                <!-- Sisa Pembayaran (Hanya jika Belum Bayar) -->
-                <div x-show="paymentMethod === 'belum_bayar'" x-transition class="space-y-3 bg-secondary/5 p-4 rounded-xl border border-secondary/20" style="display: none;">
-                    <div class="space-y-1.5">
-                        <label for="nominal_dp_display" class="text-xs font-bold text-secondary uppercase tracking-wider">Sudah Dibayar / DP (Rp)</label>
-                        <input type="text" id="nominal_dp_display" 
-                               :value="window.formatRupiahString(nominalDp)" 
-                               @input="nominalDp = window.parseRupiahString($event.target.value)" 
-                               placeholder="0" 
-                               class="w-full bg-background border-2 border-secondary/50 rounded-xl px-4 py-3 text-xl font-mono font-black focus:outline-none focus:ring-2 focus:ring-secondary/50 text-secondary transition-all">
-                        <input type="hidden" name="nominal_dp" id="nominal_dp" :value="nominalDp || 0">
-                    </div>
-                    
+                <div class="space-y-3 bg-secondary/5 p-4 rounded-xl border border-secondary/20">
                     <div class="flex justify-between items-center pt-2 border-t border-secondary/20">
                         <span class="text-sm font-bold text-secondary uppercase tracking-wider">Sisa:</span>
                         <span class="text-2xl font-mono font-black text-secondary" x-text="'Rp ' + Math.max(0, sisaPembayaran).toLocaleString('id-ID')"></span>
                     </div>
                 </div>
 
-                <!-- Batas Waktu Pembayaran (Hanya jika Belum Bayar) -->
-                <div x-show="paymentMethod === 'belum_bayar'" x-transition class="space-y-1.5" style="display: none;">
+                <div class="space-y-1.5">
                     <label for="batas_waktu_pembayaran" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Batas Waktu Pembayaran</label>
-                    <input type="date" name="batas_waktu_pembayaran" id="batas_waktu_pembayaran" min="{{ now()->toDateString() }}" :required="paymentMethod === 'belum_bayar'" value="{{ old('batas_waktu_pembayaran', $order->batas_waktu_pembayaran ? $order->batas_waktu_pembayaran->toDateString() : '') }}" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
+                    <input type="date" name="batas_waktu_pembayaran" id="batas_waktu_pembayaran" value="{{ old('batas_waktu_pembayaran', $order->batas_waktu_pembayaran ? $order->batas_waktu_pembayaran->toDateString() : '') }}" class="w-full bg-background border border-border/60 rounded-xl px-4 py-3 text-sm font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all cursor-pointer">
                 </div>
             </div>
 
@@ -317,6 +304,36 @@
             </div>
         </div>
     </form>
+
+    @if($paymentSummary['remaining'] > 0)
+        <section class="bg-card border border-border shadow-sm rounded-2xl p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-heading font-bold text-primary">Catat Pembayaran Diterima</h2>
+                    <p class="text-sm text-muted-foreground mt-1">Isi hanya setelah pembayaran benar-benar diterima.</p>
+                </div>
+                <p class="text-sm font-bold text-secondary">
+                    Sisa tagihan: Rp {{ number_format($paymentSummary['remaining'], 0, ',', '.') }}
+                </p>
+            </div>
+            <form action="{{ route('sales.payment.store', $order->id) }}" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                @csrf
+                <div class="space-y-1.5">
+                    <label for="payment_nominal" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Nominal diterima (Rp)</label>
+                    <input id="payment_nominal" name="nominal" type="number" min="1" max="{{ $paymentSummary['remaining'] }}" required
+                           class="w-full rounded-xl border border-border bg-background px-4 py-3 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
+                </div>
+                <div class="space-y-1.5">
+                    <label for="payment_date" class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Tanggal pembayaran</label>
+                    <input id="payment_date" name="tanggal_bayar" type="date" value="{{ now()->toDateString() }}" required
+                           class="w-full rounded-xl border border-border bg-background px-4 py-3 font-bold focus:outline-none focus:ring-2 focus:ring-primary/40">
+                </div>
+                <button type="submit" class="w-full rounded-xl bg-primary px-4 py-3 font-black text-primary-foreground hover:bg-primary/90">
+                    Simpan Pembayaran
+                </button>
+            </form>
+        </section>
+    @endif
 </div>
 
 @push('scripts')
@@ -331,8 +348,7 @@
             discountPercent: '',
             isCustomPrice: false,
             timeObj: new Date(),
-            paymentMethod: '{{ old('metode_pembayaran', $order->metode_pembayaran === 'dp' ? 'belum_bayar' : $order->metode_pembayaran) }}',
-            nominalDp: {{ old('nominal_dp', $order->nominal_dp ?? 0) }},
+            nominalDp: {{ $paymentSummary['paid'] }},
             tipePesanan: '{{ old('tipe_pesanan', $order->tipe_pesanan) }}',
             statusPesanan: '{{ old('status_pengiriman', $order->status_pengiriman ?? 'Menunggu Konfirmasi') }}',
             statusPengambilan: '{{ old('status_pengambilan', $order->status_pengambilan ?? 'Belum Diambil') }}',
@@ -394,11 +410,6 @@
             },
 
             submitForm(e) {
-                const nominalDpInput = e.target.querySelector('#nominal_dp');
-                if (nominalDpInput) {
-                    nominalDpInput.value = String(this.paymentMethod === 'belum_bayar' ? (this.nominalDp || 0) : 0);
-                }
-
                 if (!this.selectedGood) {
                     alert('Silakan pilih Produk Jadi terlebih dahulu!');
                     return;
@@ -424,17 +435,6 @@
                     return;
                 }
 
-                if (this.paymentMethod === 'belum_bayar') {
-                    if (this.nominalDp === null || this.nominalDp === '' || this.nominalDp < 0) {
-                        alert('Silakan masukkan nominal yang sudah dibayar (DP) dari pelanggan!');
-                        return;
-                    }
-                    if (parseInt(this.nominalDp) > parseInt(this.totalPrice)) {
-                        alert('Nominal DP (Rp ' + parseInt(this.nominalDp).toLocaleString('id-ID') + ') tidak boleh melebihi Total Harga Transaksi (Rp ' + parseInt(this.totalPrice).toLocaleString('id-ID') + ')!');
-                        return;
-                    }
-                }
-
                 if (this.isSellingBelowHpp) {
                     const confirmMsg = 'PERINGATAN KERUGIAN!\n\n' +
                                      'Total Harga Jual (Rp ' + parseInt(this.totalPrice).toLocaleString('id-ID') + ') lebih rendah dari Total Modal/HPP (Rp ' + parseInt(this.totalHpp).toLocaleString('id-ID') + ').\n\n' +
@@ -449,10 +449,7 @@
             },
 
             get sisaPembayaran() {
-                if (this.paymentMethod === 'belum_bayar' && this.totalPrice) {
-                    return Math.max(0, this.totalPrice - (this.nominalDp || 0));
-                }
-                return 0;
+                return Math.max(0, (Number(this.totalPrice) || 0) - (Number(this.nominalDp) || 0));
             },
 
             updateSelectedGood() {

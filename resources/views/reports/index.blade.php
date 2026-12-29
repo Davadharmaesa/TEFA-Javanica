@@ -407,8 +407,8 @@
                         <td class="py-2.5 px-6 pl-10 text-foreground">
                             Penerimaan dari pelanggan
                             <div x-show="showDetails" x-transition class="text-xs text-muted-foreground mt-1.5 space-y-1 pl-3 border-l-2 border-primary/50">
-                                <div>• Penjualan Kopi Lunas: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalLunas, 0, ',', '.') }}</span></div>
-                                <div>• Pembayaran Uang Muka (DP): <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalDP, 0, ',', '.') }}</span></div>
+                                <div>• Pembayaran Lunas/Pelunasan: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalLunas, 0, ',', '.') }}</span></div>
+                                <div>• DP dan Cicilan: <span class="font-mono text-foreground font-semibold">Rp {{ number_format($totalDP, 0, ',', '.') }}</span></div>
                             </div>
                         </td>
                         <td class="py-2.5 px-6 text-right font-mono font-medium text-foreground align-top">

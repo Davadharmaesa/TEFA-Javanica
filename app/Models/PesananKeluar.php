@@ -56,5 +56,14 @@ class PesananKeluar extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-}
 
+    public function payments()
+    {
+        return $this->hasMany(PesananPembayaran::class, 'pesanan_keluar_id');
+    }
+
+    public function stockMovements()
+    {
+        return $this->hasMany(PesananStockMovement::class, 'pesanan_keluar_id');
+    }
+}
