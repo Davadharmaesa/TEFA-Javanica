@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LogPekerja;
 use App\Models\GreenBeanStock;
 use App\Models\PesananKeluar;
+use App\Models\PesananPembayaran;
 use App\Models\HppCalculation;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
@@ -59,13 +60,21 @@ class ReportController extends Controller
 
         // Akrual: Total seluruh transaksi penjualan di periode ini
         $penjualanKotor = (float) (clone $transactions)->sum('total_pembayaran');
-        // Kas: Penjualan yang sudah lunas dan DP yang diterima
-        $totalLunas = (clone $transactions)->where('pesanan_keluar.status_pembayaran', 'lunas')->sum('pesanan_keluar.total_pembayaran');
+        // Kas: Pembayaran lunas, DP, dan cicilan sesuai tanggal pembayaran aktual (+ fallback pesanan lama)
+        $payments = PesananPembayaran::whereBetween('tanggal_bayar', [$start, $end])->get();
+        $paidLunas = (float) $payments->whereIn('jenis', ['lunas', 'pelunasan'])->sum('nominal');
+        $paidDP = (float) $payments->whereIn('jenis', ['dp', 'cicilan'])->sum('nominal');
 
-        $totalDP = 0;
+        $legacyTransactions = (clone $transactions)->whereDoesntHave('pembayarans');
+        $legacyLunas = (float) (clone $legacyTransactions)->where('pesanan_keluar.status_pembayaran', 'lunas')->sum('pesanan_keluar.total_pembayaran');
+
+        $legacyDP = 0.0;
         if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $totalDP = (clone $transactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
+            $legacyDP = (float) (clone $legacyTransactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
         }
+
+        $totalLunas = $paidLunas + $legacyLunas;
+        $totalDP = $paidDP + $legacyDP;
 
         $totalSisaPiutang = 0;
         if (Schema::hasColumn('pesanan_keluar', 'sisa_pembayaran')) {
@@ -151,12 +160,14 @@ class ReportController extends Controller
                       ->where('created_at', '<', $start . ' 00:00:00');
               });
         });
-        $priorLunas = (clone $priorTransactions)->where('status_pembayaran', 'lunas')->sum('total_pembayaran');
-        $priorDP = 0;
+        $priorPaid = (float) PesananPembayaran::where('tanggal_bayar', '<', $start)->sum('nominal');
+        $legacyPrior = (clone $priorTransactions)->whereDoesntHave('pembayarans');
+        $priorLunas = (float) (clone $legacyPrior)->where('status_pembayaran', 'lunas')->sum('total_pembayaran');
+        $priorDP = 0.0;
         if (Schema::hasColumn('pesanan_keluar', 'metode_pembayaran') && Schema::hasColumn('pesanan_keluar', 'nominal_dp')) {
-            $priorDP = (clone $priorTransactions)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
+            $priorDP = (float) (clone $legacyPrior)->where('metode_pembayaran', 'dp')->where('status_pembayaran', '!=', 'lunas')->sum('nominal_dp');
         }
-        $priorInflow = (float) ($priorLunas + $priorDP);
+        $priorInflow = (float) ($priorPaid + $priorLunas + $priorDP);
 
         $priorGB = GreenBeanStock::where(function ($q) use ($start) {
             $q->where('tanggal_beli', '<', $start)

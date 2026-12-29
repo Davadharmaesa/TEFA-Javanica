@@ -30,3 +30,7 @@ baileys_auth_info/
 /coverage.xml
 /coverage-xml/
 /infection.log
+/playwright-report/
+/test-results/
+/tests/e2e/e2e-results.json
+/stress_report.html

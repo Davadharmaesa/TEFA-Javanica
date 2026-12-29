@@ -95,28 +95,28 @@
                                 <option :value="JSON.stringify(batch)" x-text="batch.kode_batch"></option>
                             </template>
                         </select>
-                        <p class="text-xs text-muted-foreground mt-1" x-show="form.selectedBatch">
-                            Biaya Bahan Baku: <span class="font-bold text-foreground" x-text="formatRupiah(JSON.parse(form.selectedBatch).harga_bahan_baku)"></span>
+                        <p class="text-xs text-muted-foreground mt-1" x-show="selectedBatchObj">
+                            Biaya Bahan Baku: <span class="font-bold text-foreground" x-text="formatRupiah(selectedBatchObj?.harga_bahan_baku || 0)"></span>
                         </p>
                     </div>
 
-                    <div x-show="form.selectedBatch" class="p-4 bg-muted/40 border border-border/60 rounded-xl space-y-3">
+                    <div x-show="selectedBatchObj" class="p-4 bg-muted/40 border border-border/60 rounded-xl space-y-3">
                         <div class="flex items-center justify-between border-b border-border/40 pb-2">
                             <span class="text-xs font-bold text-primary uppercase tracking-wider">Info Produksi Batch</span>
-                            <span class="px-2 py-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-black rounded-full" x-text="'Susut: ' + (JSON.parse(form.selectedBatch).persentase_susut || 0) + '%'"></span>
+                            <span class="px-2 py-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-mono text-[10px] font-black rounded-full" x-text="'Susut: ' + (selectedBatchObj?.persentase_susut || 0) + '%'"></span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                             <div class="bg-background p-2 rounded-lg border border-border/50">
                                 <p class="text-[9px] font-bold text-muted-foreground uppercase">Hasil Jadi</p>
-                                <p class="text-xs font-bold text-primary truncate" x-text="JSON.parse(form.selectedBatch).green_bean_nama || '-'"></p>
+                                <p class="text-xs font-bold text-primary truncate" x-text="selectedBatchObj?.green_bean_nama || '-'"></p>
                             </div>
                             <div class="bg-background p-2 rounded-lg border border-border/50">
-                                <p class="text-[9px] font-bold text-muted-foreground uppercase" x-text="(JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0) ? 'Operator' : (JSON.parse(form.selectedBatch).operator_role || 'Operator')"></p>
-                                <p class="text-xs font-bold text-primary truncate" x-text="(JSON.parse(form.selectedBatch).pekerja_list && JSON.parse(form.selectedBatch).pekerja_list.length > 0) ? JSON.parse(form.selectedBatch).pekerja_list.join(', ') : (JSON.parse(form.selectedBatch).operator_nama || 'Operator')"></p>
+                                <p class="text-[9px] font-bold text-muted-foreground uppercase" x-text="(selectedBatchObj?.pekerja_list && selectedBatchObj.pekerja_list.length > 0) ? 'Operator' : (selectedBatchObj?.operator_role || 'Operator')"></p>
+                                <p class="text-xs font-bold text-primary truncate" x-text="(selectedBatchObj?.pekerja_list && selectedBatchObj.pekerja_list.length > 0) ? selectedBatchObj.pekerja_list.join(', ') : (selectedBatchObj?.operator_nama || 'Operator')"></p>
                             </div>
                             <div class="bg-background p-2 rounded-lg border border-border/50">
                                 <p class="text-[9px] font-bold text-muted-foreground uppercase">Hasil Bersih</p>
-                                <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).berat_matang_bersih + ' kg'"></p>
+                                <p class="text-xs font-black text-primary font-mono" x-text="(selectedBatchObj?.berat_matang_bersih ?? '-') + ' kg'"></p>
                             </div>
                         </div>
                         <div class="space-y-1">
@@ -124,15 +124,15 @@
                             <div class="grid grid-cols-3 gap-2 text-center">
                                 <div class="bg-background p-2 rounded-lg border border-border/50">
                                     <p class="text-[9px] font-bold text-muted-foreground uppercase">Pre-heat</p>
-                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).durasi_pre_heating + 'm'"></p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="(selectedBatchObj?.durasi_pre_heating ?? '-') + 'm'"></p>
                                 </div>
                                 <div class="bg-background p-2 rounded-lg border border-border/50">
                                     <p class="text-[9px] font-bold text-muted-foreground uppercase">First Crack</p>
-                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_first_crack + 'm'"></p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="(selectedBatchObj?.waktu_first_crack ?? '-') + 'm'"></p>
                                 </div>
                                 <div class="bg-background p-2 rounded-lg border border-border/50">
                                     <p class="text-[9px] font-bold text-muted-foreground uppercase">Dev Tahan</p>
-                                    <p class="text-xs font-black text-primary font-mono" x-text="JSON.parse(form.selectedBatch).waktu_development + 's'"></p>
+                                    <p class="text-xs font-black text-primary font-mono" x-text="(selectedBatchObj?.waktu_development ?? '-') + 's'"></p>
                                 </div>
                             </div>
                         </div>
@@ -245,7 +245,7 @@
                             <div class="flex justify-between items-center border-b border-border/50 pb-2">
                                 <div>
                                     <p class="text-sm font-bold text-foreground">Biaya Operasional Mesin</p>
-                                    <p class="text-[10px] text-muted-foreground" x-text="'Alokasi ' + (preview.share_percentage || 0) + '% dari (Durasi × 0.75 kW × Tarif/Jam) ' + (form.selectedBatch && parseFloat(JSON.parse(form.selectedBatch).durasi_pre_heating) > 0 ? '+ Pre-heating Rp1.000' : '(Tanpa Pre-heating)')"></p>
+                                    <p class="text-[10px] text-muted-foreground" x-text="'Alokasi ' + (preview.share_percentage || 0) + '% dari (Durasi × 0.75 kW × Tarif/Jam) ' + (selectedBatchObj && parseFloat(selectedBatchObj.durasi_pre_heating) > 0 ? '+ Pre-heating Rp1.000' : '(Tanpa Pre-heating)')"></p>
                                 </div>
                                 <p class="font-mono font-bold text-primary" x-text="formatRupiah(preview.biaya_listrik)"></p>
                             </div>

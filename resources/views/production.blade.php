@@ -170,12 +170,12 @@
                     <div class="space-y-3">
                         <label class="text-xs font-bold text-primary uppercase tracking-widest flex items-center justify-between">
                             Profil Roasting
-                            <span class="text-[9px] bg-secondary/10 text-secondary px-1.5 py-0.5 rounded font-black normal-case">Otomatis dari Durasi</span>
+                            <span class="text-[9px] bg-secondary/10 text-secondary px-1.5 py-0.5 rounded font-black normal-case">Wajib Pilih</span>
                         </label>
                         <div class="grid grid-cols-3 gap-2">
                             <!-- Light -->
                             <label class="relative cursor-pointer group">
-                                <input type="radio" x-model="form.profil_sangrai" value="Light Roast" class="peer sr-only" disabled required>
+                                <input type="radio" x-model="form.profil_sangrai" value="Light Roast" class="peer sr-only" required>
                                 <div class="h-20 bg-background border px-1 border-border rounded-lg flex flex-col items-center justify-center gap-1 group-hover:border-primary/40 group-hover:shadow-[0_0_15px_rgba(200,80,50,0.1)] peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:shadow-[0_0_15px_rgba(200,80,50,0.2)] transition-all">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" class="text-muted-foreground peer-checked:text-primary transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
                                     <span class="text-[10px] font-bold text-primary/80 peer-checked:text-primary text-center leading-tight transition-colors">Light<br>Roast</span>
@@ -184,7 +184,7 @@
                             </label>
                             <!-- Medium -->
                             <label class="relative cursor-pointer group">
-                                <input type="radio" x-model="form.profil_sangrai" value="Medium Roast" class="peer sr-only" disabled required>
+                                <input type="radio" x-model="form.profil_sangrai" value="Medium Roast" class="peer sr-only" required>
                                 <div class="h-20 bg-background border px-1 border-border rounded-lg flex flex-col items-center justify-center gap-1 group-hover:border-primary/40 group-hover:shadow-[0_0_15px_rgba(200,80,50,0.1)] peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:shadow-[0_0_15px_rgba(200,80,50,0.2)] transition-all">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" class="text-muted-foreground peer-checked:text-primary transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
                                     <span class="text-[10px] font-bold text-primary/80 peer-checked:text-primary text-center leading-tight transition-colors">Medium<br>Roast</span>
@@ -193,7 +193,7 @@
                             </label>
                             <!-- Dark -->
                             <label class="relative cursor-pointer group">
-                                <input type="radio" x-model="form.profil_sangrai" value="Dark Roast" class="peer sr-only" disabled required>
+                                <input type="radio" x-model="form.profil_sangrai" value="Dark Roast" class="peer sr-only" required>
                                 <div class="h-20 bg-background border px-1 border-border rounded-lg flex flex-col items-center justify-center gap-1 group-hover:border-primary/40 group-hover:shadow-[0_0_15px_rgba(200,80,50,0.1)] peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:shadow-[0_0_15px_rgba(200,80,50,0.2)] transition-all">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" class="text-muted-foreground peer-checked:text-primary transition-colors duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
                                     <span class="text-[10px] font-bold text-primary/80 peer-checked:text-primary text-center leading-tight transition-colors">Dark<br>Roast</span>
@@ -281,7 +281,7 @@
                                 
                                 <!-- Segmen 1: Susut Awal (Biru) -->
                                 <div class="h-full transition-all duration-[800ms] ease-[cubic-bezier(0.2,1,0.2,1)] z-10 bg-blue-500 hover:brightness-110 border-r border-white/20"
-                                     :style="`width: ${barPctAwal}%`"
+                                     :style="`width: ${barPctSortasi}%`"
                                      :title="`Susut Sortasi Mentah: ${shrinkageAwal}%`">
                                 </div>
 
@@ -289,7 +289,7 @@
                                 <div class="h-full transition-all duration-[800ms] ease-[cubic-bezier(0.2,1,0.2,1)] z-10 border-r border-white/20 hover:brightness-110"
                                      :style="`width: ${barPctMesin}%`"
                                      :class="isOptimal ? 'bg-gradient-to-r from-secondary/90 to-secondary' : 'bg-gradient-to-r from-accent/90 to-accent'"
-                                     :title="`Susut Sangrai (Mesin): ${shrinkageRoasting}%`">
+                                     :title="`Susut Sangrai (Mesin): ${shrinkageMesin}%`">
                                 </div>
 
                                 <!-- Segmen 3: Susut Sortasi Akhir (Kuning/Orange) -->
@@ -471,13 +471,13 @@
                     
                     <div class="bg-muted/30 rounded-2xl p-5 border border-border/60">
                         <p class="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Development</p>
-                        <p class="text-2xl font-black text-primary font-mono" x-text="selectedBatch?.waktu_development !== null ? selectedBatch.waktu_development + 's' : '-'"></p>
+                        <p class="text-2xl font-black text-primary font-mono" x-text="selectedBatch && selectedBatch.waktu_development !== null ? selectedBatch.waktu_development + 's' : '-'"></p>
                         <p class="text-[10px] text-muted-foreground mt-2">Fase Pengembangan</p>
                     </div>
 
                     <div class="bg-muted/30 rounded-2xl p-5 border border-border/60">
                         <p class="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Suhu Akhir</p>
-                        <p class="text-2xl font-black text-primary font-mono" x-text="selectedBatch?.suhu !== null ? selectedBatch.suhu + '°C' : '-'"></p>
+                        <p class="text-2xl font-black text-primary font-mono" x-text="selectedBatch && selectedBatch.suhu !== null ? selectedBatch.suhu + '°C' : '-'"></p>
                         <p class="text-[10px] text-muted-foreground mt-2">Suhu Akhir Roasting</p>
                     </div>
                 </div>
@@ -600,7 +600,6 @@
 
                 this.$watch('form.waktu_development', value => {
                     if (value === null || value === undefined || value === '') {
-                        this.form.profil_sangrai = '';
                         return;
                     }
                     let val = parseInt(value);
@@ -609,9 +608,6 @@
                         this.form.waktu_development = 360;
                         this.showToast("Batas waktu development maksimal 360 detik!", "warning");
                     }
-                    if (val < 90) this.form.profil_sangrai = 'Light Roast';
-                    else if (val >= 90 && val <= 120) this.form.profil_sangrai = 'Medium Roast';
-                    else if (val > 120) this.form.profil_sangrai = 'Dark Roast';
 
                     // Warning Batas Maksimum Development (Pendekatan 1)
                     if (val > 240) {
@@ -692,6 +688,13 @@
 
             get currentDate() {
                 return this.timeObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            },
+
+            get shrinkageAwal() {
+                if (!this.form.berat_mentah_gudang || !this.form.berat_mentah_sortasi || this.form.berat_mentah_gudang <= 0) return '0.0';
+                let p = (((this.form.berat_mentah_gudang - this.form.berat_mentah_sortasi) / this.form.berat_mentah_gudang) * 100);
+                if (p < 0) p = 0;
+                return p.toFixed(1);
             },
 
             get shrinkageMesin() {

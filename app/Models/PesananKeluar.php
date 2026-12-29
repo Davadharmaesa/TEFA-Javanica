@@ -33,6 +33,7 @@ class PesananKeluar extends Model
         'batas_waktu_pembayaran',
         'status_pengambilan',
         'tipe_pesanan',
+        'bulk_stock_tracked',
     ];
 
     protected $casts = [
@@ -40,7 +41,18 @@ class PesananKeluar extends Model
         'tanggal_bayar_dp' => 'date',
         'tanggal_pelunasan' => 'date',
         'batas_waktu_pembayaran' => 'date',
+        'bulk_stock_tracked' => 'boolean',
     ];
+
+    public function pembayarans()
+    {
+        return $this->hasMany(PesananPembayaran::class, 'pesanan_keluar_id');
+    }
+
+    public function stokLogs()
+    {
+        return $this->hasMany(PesananStokLog::class, 'pesanan_keluar_id');
+    }
 
     public function roastedBean()
     {
